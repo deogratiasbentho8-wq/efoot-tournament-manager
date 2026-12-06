@@ -1,0 +1,6 @@
+git init
+git add .
+git commit -m "Initial commit eFoot Tournament Manager"
+git branch -M main
+git remote add origin https://github.com/VOTRE_PSEUDO/efoot-tournament-manager.git
+git push -u origin main
