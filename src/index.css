@@ -1,0 +1,108 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Chakra Petch', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: #121212;
+    color: #F5F5F7;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Arène futuriste : éclairage zénithal émeraude + grille tactique discrète */
+.arena-canvas {
+  background-color: #121212;
+  background-image:
+    radial-gradient(ellipse 85% 42% at 50% -8%, rgba(0, 166, 81, 0.16), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Surfaces HUD vitrées avec biseau lumineux supérieur */
+.hud-card {
+  background: linear-gradient(180deg, rgba(34, 36, 42, 0.92) 0%, rgba(26, 27, 31, 0.96) 100%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.75);
+}
+
+.hud-score-box {
+  background-color: #101216;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hud-btn-primary {
+  background: linear-gradient(180deg, #00B85A 0%, #00984A 100%);
+  box-shadow: 0 6px 22px -6px rgba(0, 166, 81, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.hud-btn-primary:hover {
+  background: linear-gradient(180deg, #00C460 0%, #00A651 100%);
+}
+
+/* Custom subtle scrollbars for horizontal bracket & tables */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.bracket-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.bracket-scroll::-webkit-scrollbar-track {
+  background: #181818;
+  border-radius: 9999px;
+}
+.bracket-scroll::-webkit-scrollbar-thumb {
+  background: #2E2E2E;
+  border-radius: 9999px;
+}
+.bracket-scroll::-webkit-scrollbar-thumb:hover {
+  background: #00A651;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter {
+  animation: fadeSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter {
+    animation: none;
+  }
+}

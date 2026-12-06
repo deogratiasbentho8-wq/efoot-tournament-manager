@@ -1,0 +1,6 @@
+{
+  "name": "eFoot Tournament Manager",
+  "description": "Organisez vos tournois eFootball entre amis : classements, tableaux à élimination directe et validation des scores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
