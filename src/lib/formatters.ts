@@ -1,4 +1,11 @@
-import type { FormResult, Match, MatchStatus, TournamentFormat, TournamentStatus } from '../types/database';
+import type {
+  FormResult,
+  Match,
+  MatchStatus,
+  RegistrationMode,
+  TournamentFormat,
+  TournamentStatus,
+} from '../types/database';
 
 export function formatTournamentType(format: TournamentFormat): string {
   switch (format) {
@@ -14,7 +21,7 @@ export function formatTournamentType(format: TournamentFormat): string {
 export function formatTournamentStatus(status: TournamentStatus): string {
   switch (status) {
     case 'draft':
-      return 'En préparation';
+      return 'Inscriptions ouvertes';
     case 'ongoing':
       return 'En cours';
     case 'finished':
@@ -22,17 +29,105 @@ export function formatTournamentStatus(status: TournamentStatus): string {
   }
 }
 
+export function formatRegistrationMode(mode?: RegistrationMode): string {
+  return mode === 'on_request' ? 'Sur demande (validation admin)' : 'Automatique';
+}
+
 export function formatMatchStatus(status: MatchStatus): string {
   switch (status) {
     case 'scheduled':
       return 'À jouer';
     case 'pending_confirmation':
-      return 'À confirmer';
+      return 'En attente de confirmation';
     case 'disputed':
       return 'Litige';
     case 'finished':
       return 'Terminé';
+    case 'cancelled':
+      return 'Annulé';
   }
+}
+
+export function formatBracketMatchDisplayStatus(match: Match): {
+  label: string;
+  tone: 'upcoming' | 'ready' | 'pending' | 'disputed' | 'finished' | 'cancelled';
+} {
+  if (match.status === 'cancelled') {
+    return { label: 'Annulé', tone: 'cancelled' };
+  }
+  if (match.status === 'finished') {
+    return { label: match.is_forfeit ? 'Terminé · Forfait' : 'Terminé', tone: 'finished' };
+  }
+  if (match.status === 'disputed') {
+    return { label: 'Litige', tone: 'disputed' };
+  }
+  if (match.status === 'pending_confirmation') {
+    return { label: 'En attente de confirmation', tone: 'pending' };
+  }
+  if (!match.player1_id || !match.player2_id) {
+    return { label: 'À venir', tone: 'upcoming' };
+  }
+  return { label: 'À jouer', tone: 'ready' };
+}
+
+export function formatTournamentDate(dateStr?: string | null): string {
+  if (!dateStr) return 'À définir';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return 'À définir';
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatRemainingTime(
+  deadlineIso?: string | null,
+  nowMs: number = Date.now()
+): {
+  label: string;
+  expired: boolean;
+  urgent: boolean;
+} {
+  if (!deadlineIso) {
+    return { label: 'Aucune date limite fixée', expired: false, urgent: false };
+  }
+  const target = new Date(deadlineIso).getTime();
+  if (Number.isNaN(target)) {
+    return { label: 'Aucune date limite fixée', expired: false, urgent: false };
+  }
+
+  const diffMs = target - nowMs;
+  const absMs = Math.abs(diffMs);
+  const totalMinutes = Math.floor(absMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+
+  let duration = '';
+  if (days > 0) {
+    duration = `${days} j ${hours} h`;
+  } else if (hours > 0) {
+    duration = `${hours} h ${minutes} min`;
+  } else {
+    duration = `${Math.max(1, minutes)} min`;
+  }
+
+  if (diffMs <= 0) {
+    return {
+      label: `Date limite dépassée depuis ${duration}`,
+      expired: true,
+      urgent: true,
+    };
+  }
+
+  return {
+    label: `Temps restant : ${duration}`,
+    expired: false,
+    urgent: diffMs < 12 * 60 * 60 * 1000,
+  };
 }
 
 export function getKnockoutRoundLabel(roundIndexFromEnd: number): string {
@@ -48,7 +143,7 @@ export function getKnockoutRoundLabel(roundIndexFromEnd: number): string {
     case 4:
       return 'Seizièmes de finale';
     default:
-      return `Tour préliminaire`;
+      return 'Tour préliminaire';
   }
 }
 
@@ -83,7 +178,6 @@ export function getPlayerForm(playerId: string, matches: Match[], limit = 5): Fo
     const ga = isP1 ? m.score2! : m.score1!;
     if (gf > ga) return 'V';
     if (gf < ga) return 'D';
-    // En cas d'égalité aux tirs au but sur un match à élimination directe
     if (m.penalties1 !== null && m.penalties2 !== null) {
       const pf = isP1 ? m.penalties1 : m.penalties2;
       const pa = isP1 ? m.penalties2 : m.penalties1;

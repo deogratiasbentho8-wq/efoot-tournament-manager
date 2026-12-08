@@ -4,17 +4,24 @@ import {
   Camera,
   Check,
   Edit3,
+  Gavel,
+  Hourglass,
   Minus,
   Plus,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { formatMatchStatus, isEliminationMatch } from '../lib/formatters';
+import { hasTournamentAdminAccess } from '../lib/admin';
+import {
+  formatMatchStatus,
+  formatRemainingTime,
+  isEliminationMatch,
+} from '../lib/formatters';
 import {
   adminResolveOrEditMatchScore,
-  confirmMatchScore,
-  disputeMatchScore,
+  declareMatchForfeit,
   submitMatchScore,
+  submitPlayerMatchScore,
 } from '../lib/tournamentApi';
 import type { Match, Player, Tournament } from '../types/database';
 import { Avatar } from './ui/Avatar';
@@ -26,6 +33,7 @@ interface MatchScoreModalProps {
   player1: Player | null;
   player2: Player | null;
   currentUserId: string | null;
+  currentUserEmail?: string | null;
   onClose: () => void;
   onUpdated: () => Promise<void>;
 }
@@ -37,6 +45,7 @@ export function MatchScoreModal({
   player1,
   player2,
   currentUserId,
+  currentUserEmail,
   onClose,
   onUpdated,
 }: MatchScoreModalProps) {
@@ -63,51 +72,58 @@ export function MatchScoreModal({
 
   if (!open || !match || !tournament) return null;
 
-  const isAdmin = Boolean(currentUserId && currentUserId === tournament.created_by);
-  const isParticipant = Boolean(
-    currentUserId &&
-      ((player1?.user_id && player1.user_id === currentUserId) ||
-        (player2?.user_id && player2.user_id === currentUserId))
+  const isAdmin = hasTournamentAdminAccess(
+    currentUserId ? { id: currentUserId, email: currentUserEmail } : null,
+    tournament.created_by
   );
-  const canSubmitInitial = (isParticipant || isAdmin) && match.status === 'scheduled';
+  const isP1 = Boolean(currentUserId && player1?.user_id === currentUserId);
+  const isP2 = Boolean(currentUserId && player2?.user_id === currentUserId);
+  const isParticipant = isP1 || isP2;
+  const callerSlot: 'p1' | 'p2' | null = isP1 ? 'p1' : isP2 ? 'p2' : null;
+  const hasCallerSubmitted =
+    (callerSlot === 'p1' && Boolean(match.p1_submitted_at)) ||
+    (callerSlot === 'p2' && Boolean(match.p2_submitted_at));
+
   const isElimination = isEliminationMatch(tournament.format, match);
   const isDraw = score1 === score2;
   const needsPenalties = isElimination && isDraw;
 
-  const canConfirmOrDispute =
-    match.status === 'pending_confirmation' &&
-    Boolean(currentUserId) &&
-    ((isParticipant && match.submitted_by !== currentUserId) || isAdmin);
+  const canPlayerDeclare =
+    isParticipant &&
+    (match.status === 'scheduled' || match.status === 'pending_confirmation') &&
+    !hasCallerSubmitted;
 
-  const showScoreEditor =
-    canSubmitInitial || (isAdmin && (match.status === 'disputed' || adminEditMode));
+  const canAdminResolve =
+    isAdmin &&
+    (match.status === 'disputed' ||
+      adminEditMode ||
+      (match.status === 'scheduled' && !isParticipant) ||
+      (match.status === 'pending_confirmation' && !isParticipant));
+
+  const showScoreEditor = canPlayerDeclare || canAdminResolve;
+  const deadlineInfo = formatRemainingTime(match.deadline_at);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    setProofFile(file);
-  };
-
-  const validateScorePayload = (): boolean => {
-    if (score1 < 0 || score2 < 0) {
-      setError('Les scores doivent être positifs ou nuls.');
-      return false;
-    }
-    if (needsPenalties && pen1 === pen2) {
-      setError('En élimination directe, un match nul doit être départagé aux tirs au but.');
-      return false;
-    }
-    return true;
+    setProofFile(e.target.files?.[0] ?? null);
   };
 
   const handleSubmitScore = async (e: FormEvent) => {
     e.preventDefault();
     if (!currentUserId) return;
     setError(null);
-    if (!validateScorePayload()) return;
 
-    setLoading(true);
-    try {
-      if (isAdmin && (match.status === 'disputed' || adminEditMode)) {
+    if (score1 < 0 || score2 < 0) {
+      setError('Les scores doivent être positifs ou nuls.');
+      return;
+    }
+    if (needsPenalties && pen1 === pen2) {
+      setError('En élimination directe, un match nul doit être départagé aux tirs au but.');
+      return;
+    }
+
+    if (isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)) {
+      setLoading(true);
+      try {
         await adminResolveOrEditMatchScore({
           match,
           tournament,
@@ -118,6 +134,35 @@ export function MatchScoreModal({
           proofFile,
           existingProofUrl: match.proof_image_url,
           adminUserId: currentUserId,
+        });
+        await onUpdated();
+        onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde du score.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (!proofFile) {
+      setError('Une capture d’écran du score final est obligatoire.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (callerSlot) {
+        await submitPlayerMatchScore({
+          match,
+          tournament,
+          slot: callerSlot,
+          score1,
+          score2,
+          penalties1: needsPenalties ? pen1 : null,
+          penalties2: needsPenalties ? pen2 : null,
+          proofFile,
+          userId: currentUserId,
         });
       } else {
         await submitMatchScore({
@@ -141,30 +186,21 @@ export function MatchScoreModal({
     }
   };
 
-  const handleConfirm = async () => {
+  const handleForfeit = async (winnerSlot: 'p1' | 'p2') => {
     if (!currentUserId) return;
-    setError(null);
     setLoading(true);
+    setError(null);
     try {
-      await confirmMatchScore({ match, tournament, userId: currentUserId });
+      await declareMatchForfeit({
+        match,
+        tournament,
+        winnerSlot,
+        adminUserId: currentUserId,
+      });
       await onUpdated();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de confirmer le score.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDispute = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      await disputeMatchScore(match.id);
-      await onUpdated();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de contester le score.');
+      setError(err instanceof Error ? err.message : 'Impossible de déclarer forfait.');
     } finally {
       setLoading(false);
     }
@@ -172,20 +208,20 @@ export function MatchScoreModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/80 backdrop-blur-md p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="match-modal-title"
     >
-      <div className="w-full sm:max-w-lg bg-[#1E1E1E] rounded-t-3xl sm:rounded-2xl border border-white/10 max-h-[92vh] flex flex-col animate-enter">
+      <div className="w-full sm:max-w-lg bg-[#091540] rounded-t-3xl sm:rounded-2xl border border-white/12 max-h-[92vh] flex flex-col animate-enter shadow-2xl">
         <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto mt-3 sm:hidden" />
 
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
           <div>
             <h2 id="match-modal-title" className="text-base font-bold text-white">
               Feuille de match
             </h2>
-            <p className="text-xs text-[#A1A1AA]">
+            <p className="text-xs text-[#B8C4E0]">
               {tournament.name} · {formatMatchStatus(match.status)}
             </p>
           </div>
@@ -193,7 +229,7 @@ export function MatchScoreModal({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#A1A1AA] hover:text-white hover:bg-white/5 -mr-2"
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#B8C4E0] hover:text-white hover:bg-white/10 -mr-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -201,19 +237,25 @@ export function MatchScoreModal({
 
         <div className="p-5 space-y-5 overflow-y-auto">
           {error && (
-            <div className="p-3.5 rounded-xl bg-[#DC2626]/15 border border-[#DC2626]/30 text-sm text-[#FCA5A5]">
+            <div className="p-3.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-sm text-[#FCA5A5]">
               {error}
             </div>
           )}
 
-          {/* Confrontation */}
-          <div className="bg-[#121212] rounded-2xl p-4 border border-white/[0.06] flex items-center justify-between gap-3">
+          {match.deadline_at && match.status !== 'finished' && match.status !== 'cancelled' && (
+            <div className="p-3 rounded-xl bg-[#050B24]/80 border border-white/[0.08] flex items-center gap-2 text-xs text-[#CBD5E1]">
+              <Hourglass className="w-4 h-4 text-[#FFE600] shrink-0" />
+              <span>{deadlineInfo.label}</span>
+            </div>
+          )}
+
+          <div className="bg-[#050B24]/80 rounded-2xl p-4 border border-white/[0.08] flex items-center justify-between gap-3">
             <div className="flex flex-col items-center text-center flex-1 min-w-0">
               <Avatar name={player1?.pseudo ?? '?'} src={player1?.photo_url} size="md" />
               <div className="text-sm font-bold text-white truncate w-full mt-2">
                 {player1?.pseudo ?? 'À déterminer'}
               </div>
-              <div className="text-xs text-[#71717A] truncate w-full">
+              <div className="text-xs text-[#94A3B8] truncate w-full">
                 {player1?.team_name ?? '—'}
               </div>
             </div>
@@ -225,13 +267,13 @@ export function MatchScoreModal({
                     {match.score1} - {match.score2}
                   </div>
                   {match.penalties1 !== null && match.penalties2 !== null && (
-                    <div className="font-mono-num text-xs text-[#A1A1AA] mt-0.5">
+                    <div className="font-mono-num text-xs text-[#FFE600] mt-0.5">
                       TAB : {match.penalties1} - {match.penalties2}
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="font-mono-num text-sm font-bold text-[#71717A]">VS</div>
+                <div className="font-mono-num text-sm font-bold text-[#94A3B8]">VS</div>
               )}
             </div>
 
@@ -240,21 +282,59 @@ export function MatchScoreModal({
               <div className="text-sm font-bold text-white truncate w-full mt-2">
                 {player2?.pseudo ?? 'À déterminer'}
               </div>
-              <div className="text-xs text-[#71717A] truncate w-full">
+              <div className="text-xs text-[#94A3B8] truncate w-full">
                 {player2?.team_name ?? '—'}
               </div>
             </div>
           </div>
 
-          {/* Preuve existante */}
-          {match.proof_image_url && (
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-[#A1A1AA]">Capture de preuve</div>
+          {(match.p1_proof_url || match.p2_proof_url) ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-[#050B24]/80 rounded-xl p-2.5 border border-white/10 space-y-1.5">
+                <div className="text-[11px] text-[#B8C4E0] flex justify-between">
+                  <span className="truncate">{player1?.pseudo}</span>
+                  <span className="font-mono-num text-white font-bold">
+                    {match.p1_submitted_at ? `${match.p1_score1}-${match.p1_score2}` : '—'}
+                  </span>
+                </div>
+                {match.p1_proof_url && (
+                  <a href={match.p1_proof_url} target="_blank" rel="noopener noreferrer">
+                    <img
+                      src={match.p1_proof_url}
+                      alt="Capture J1"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-28 object-cover rounded-lg"
+                    />
+                  </a>
+                )}
+              </div>
+
+              <div className="bg-[#050B24]/80 rounded-xl p-2.5 border border-white/10 space-y-1.5">
+                <div className="text-[11px] text-[#B8C4E0] flex justify-between">
+                  <span className="truncate">{player2?.pseudo}</span>
+                  <span className="font-mono-num text-white font-bold">
+                    {match.p2_submitted_at ? `${match.p2_score1}-${match.p2_score2}` : '—'}
+                  </span>
+                </div>
+                {match.p2_proof_url && (
+                  <a href={match.p2_proof_url} target="_blank" rel="noopener noreferrer">
+                    <img
+                      src={match.p2_proof_url}
+                      alt="Capture J2"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-28 object-cover rounded-lg"
+                    />
+                  </a>
+                )}
+              </div>
+            </div>
+          ) : (
+            match.proof_image_url && (
               <a
                 href={match.proof_image_url}
                 target="_blank"
-                rel="noreferrer"
-                className="block rounded-xl overflow-hidden border border-white/10 bg-[#121212]"
+                rel="noopener noreferrer"
+                className="block rounded-xl overflow-hidden border border-white/10 bg-[#050B24]"
               >
                 <img
                   src={match.proof_image_url}
@@ -263,71 +343,36 @@ export function MatchScoreModal({
                   className="w-full max-h-56 object-cover"
                 />
               </a>
+            )
+          )}
+
+          {match.status === 'pending_confirmation' && hasCallerSubmitted && !adminEditMode && (
+            <div className="p-4 rounded-xl bg-[#050B24]/80 border border-white/[0.08] text-sm text-[#B8C4E0]">
+              Votre score est enregistré. En attente de la déclaration avec capture de votre adversaire.
             </div>
           )}
 
-          {/* Statut Pending Confirmation */}
-          {match.status === 'pending_confirmation' && !adminEditMode && (
-            <div className="space-y-3">
-              {canConfirmOrDispute ? (
-                <div className="bg-[#121212] rounded-2xl p-4 border border-[#FBBF24]/30 space-y-3">
-                  <p className="text-sm text-[#D4D4D8]">
-                    Un score a été saisi. Confirmez-vous ce résultat ?
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={handleDispute}
-                      className="min-h-[48px] rounded-xl bg-[#DC2626]/20 hover:bg-[#DC2626]/30 text-[#FCA5A5] text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <AlertTriangle className="w-4 h-4" />
-                      <span>Contester</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={handleConfirm}
-                      className="min-h-[48px] rounded-xl bg-[#00A651] hover:bg-[#009147] text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>Confirmer</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 rounded-xl bg-[#121212] border border-white/[0.06] text-sm text-[#A1A1AA]">
-                  En attente de confirmation par l’adversaire ou par l’administrateur du tournoi.
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Statut Disputed */}
           {match.status === 'disputed' && (
-            <div className="p-4 rounded-xl bg-[#DC2626]/15 border border-[#DC2626]/30 text-sm text-[#FCA5A5] flex items-start gap-2.5">
+            <div className="p-4 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-sm text-[#FCA5A5] flex items-start gap-2.5">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               <span>
-                Score contesté (litige). Seul l’administrateur du tournoi peut trancher et valider le score officiel.
+                Litige ouvert. Comparez les deux captures ci-dessus et validez le score officiel.
               </span>
             </div>
           )}
 
-          {/* Formulaire de saisie / correction */}
           {showScoreEditor && (
             <form onSubmit={handleSubmitScore} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                {/* Score Joueur 1 */}
-                <div className="bg-[#121212] rounded-2xl p-3 border border-white/[0.08] text-center">
-                  <div className="text-xs text-[#A1A1AA] truncate mb-2">
+                <div className="bg-[#050B24]/80 rounded-2xl p-3 border border-white/[0.08] text-center">
+                  <div className="text-xs text-[#B8C4E0] truncate mb-2">
                     {player1?.pseudo ?? 'Joueur 1'}
                   </div>
                   <div className="flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => setScore1((s) => Math.max(0, s - 1))}
-                      aria-label="Diminuer score joueur 1"
-                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2E] text-white flex items-center justify-center"
+                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -342,25 +387,22 @@ export function MatchScoreModal({
                     <button
                       type="button"
                       onClick={() => setScore1((s) => s + 1)}
-                      aria-label="Augmenter score joueur 1"
-                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2E] text-white flex items-center justify-center"
+                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                {/* Score Joueur 2 */}
-                <div className="bg-[#121212] rounded-2xl p-3 border border-white/[0.08] text-center">
-                  <div className="text-xs text-[#A1A1AA] truncate mb-2">
+                <div className="bg-[#050B24]/80 rounded-2xl p-3 border border-white/[0.08] text-center">
+                  <div className="text-xs text-[#B8C4E0] truncate mb-2">
                     {player2?.pseudo ?? 'Joueur 2'}
                   </div>
                   <div className="flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => setScore2((s) => Math.max(0, s - 1))}
-                      aria-label="Diminuer score joueur 2"
-                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2E] text-white flex items-center justify-center"
+                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -375,8 +417,7 @@ export function MatchScoreModal({
                     <button
                       type="button"
                       onClick={() => setScore2((s) => s + 1)}
-                      aria-label="Augmenter score joueur 2"
-                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2E] text-white flex items-center justify-center"
+                      className="min-h-[48px] min-w-[48px] rounded-xl bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -384,51 +425,43 @@ export function MatchScoreModal({
                 </div>
               </div>
 
-              {/* Tirs au but obligatoires si élimination directe + égalité */}
               {needsPenalties && (
-                <div className="bg-[#121212] rounded-2xl p-4 border border-[#00A651]/40 space-y-3">
-                  <div className="text-xs font-semibold text-[#00A651]">
-                    Match nul en élimination directe : saisissez les tirs au but (TAB)
+                <div className="bg-[#050B24]/80 rounded-2xl p-4 border border-[#FFE600]/40 space-y-3">
+                  <div className="text-xs font-semibold text-[#FFE600]">
+                    Match nul en élimination directe : tirs au but (TAB)
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] text-[#A1A1AA] mb-1">
-                        TAB {player1?.pseudo}
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={30}
-                        required
-                        value={pen1}
-                        onChange={(e) => setPen1(Math.max(0, Number(e.target.value)))}
-                        className="w-full min-h-[48px] px-3 rounded-xl bg-[#1E1E1E] border border-white/10 font-mono-num text-center text-lg font-bold text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-[#A1A1AA] mb-1">
-                        TAB {player2?.pseudo}
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={30}
-                        required
-                        value={pen2}
-                        onChange={(e) => setPen2(Math.max(0, Number(e.target.value)))}
-                        className="w-full min-h-[48px] px-3 rounded-xl bg-[#1E1E1E] border border-white/10 font-mono-num text-center text-lg font-bold text-white"
-                      />
-                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      required
+                      value={pen1}
+                      onChange={(e) => setPen1(Math.max(0, Number(e.target.value)))}
+                      className="w-full min-h-[48px] px-3 rounded-xl bg-[#0D1B4C] border border-white/10 font-mono-num text-center text-lg font-bold text-white"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      required
+                      value={pen2}
+                      onChange={(e) => setPen2(Math.max(0, Number(e.target.value)))}
+                      className="w-full min-h-[48px] px-3 rounded-xl bg-[#0D1B4C] border border-white/10 font-mono-num text-center text-lg font-bold text-white"
+                    />
                   </div>
                 </div>
               )}
 
-              {/* Upload capture d'écran */}
               <div>
-                <label className="min-h-[48px] px-4 rounded-xl bg-[#121212] border border-dashed border-white/15 hover:border-[#00A651] text-sm text-[#D4D4D8] flex items-center justify-center gap-2 cursor-pointer transition-colors">
-                  <Camera className="w-4 h-4 text-[#00A651]" />
+                <label className="min-h-[48px] px-4 rounded-xl bg-[#050B24]/80 border border-dashed border-white/20 hover:border-[#FFE600] text-sm text-[#CBD5E1] flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                  <Camera className="w-4 h-4 text-[#FFE600]" />
                   <span className="truncate">
-                    {proofFile ? proofFile.name : 'Ajouter une capture d’écran (optionnel)'}
+                    {proofFile
+                      ? proofFile.name
+                      : canPlayerDeclare && !isAdmin
+                      ? 'Ajouter la capture d’écran (obligatoire)'
+                      : 'Ajouter une capture d’écran (optionnel)'}
                   </span>
                   <input
                     type="file"
@@ -442,39 +475,55 @@ export function MatchScoreModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[48px] rounded-xl bg-[#00A651] hover:bg-[#009147] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[48px] rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] font-bold text-sm flex items-center justify-center gap-2 transition-all"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>
                   {loading
                     ? 'Enregistrement...'
-                    : isAdmin && (match.status === 'disputed' || adminEditMode)
+                    : isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)
                     ? 'Valider le score officiel (Admin)'
-                    : 'Soumettre le score'}
+                    : 'Déclarer mon score'}
                 </span>
               </button>
             </form>
           )}
 
-          {/* Bouton correction Admin sur un match déjà terminé ou en attente */}
+          {isAdmin && match.status !== 'finished' && match.status !== 'cancelled' && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleForfeit('p1')}
+                className="min-h-[48px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1"
+              >
+                <Gavel className="w-3.5 h-3.5 text-[#FFE600]" />
+                <span className="truncate">Forfait · {player1?.pseudo}</span>
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleForfeit('p2')}
+                className="min-h-[48px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1"
+              >
+                <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                <span className="truncate">Forfait · {player2?.pseudo}</span>
+              </button>
+            </div>
+          )}
+
           {isAdmin &&
             !adminEditMode &&
             (match.status === 'finished' || match.status === 'pending_confirmation') && (
               <button
                 type="button"
                 onClick={() => setAdminEditMode(true)}
-                className="w-full min-h-[48px] rounded-xl bg-[#2A2A2E] hover:bg-[#343438] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>Corriger le score (Admin)</span>
               </button>
             )}
-
-          {!currentUserId && (
-            <p className="text-xs text-center text-[#A1A1AA]">
-              Connectez-vous dans l’onglet Profil pour saisir ou confirmer un score.
-            </p>
-          )}
         </div>
       </div>
     </div>

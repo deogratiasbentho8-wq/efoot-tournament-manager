@@ -106,8 +106,16 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ----------------------------------------------------------------------------
--- 3. RÈGLES MÉTIER ET PROPAGATION AUTOMATIQUE DU BRACKET
+-- 3. RÈGLES MÉTIER, SUPER ADMIN ET PROPAGATION AUTOMATIQUE DU BRACKET
 -- ----------------------------------------------------------------------------
+
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+stable
+as $$
+  select lower(coalesce(auth.jwt() ->> 'email', '')) = 'deogratiasbentho8@gmail.com';
+$$;
 
 create or replace function public.enforce_match_update_rules()
 returns trigger
@@ -130,8 +138,8 @@ begin
   from public.tournaments
   where id = old.tournament_id;
 
-  -- L'admin du tournoi a tous les droits (trancher un litige, corriger un score, assigner un joueur)
-  if v_caller = v_admin_id then
+  -- L'admin du tournoi ou le super admin a tous les droits
+  if v_caller = v_admin_id or public.is_super_admin() then
     return new;
   end if;
 
@@ -345,14 +353,14 @@ drop policy if exists "Modification du tournoi par son admin" on public.tourname
 create policy "Modification du tournoi par son admin"
   on public.tournaments for update
   to authenticated
-  using (auth.uid() = created_by)
-  with check (auth.uid() = created_by);
+  using (auth.uid() = created_by or public.is_super_admin())
+  with check (auth.uid() = created_by or public.is_super_admin());
 
 drop policy if exists "Suppression du tournoi par son admin" on public.tournaments;
 create policy "Suppression du tournoi par son admin"
   on public.tournaments for delete
   to authenticated
-  using (auth.uid() = created_by);
+  using (auth.uid() = created_by or public.is_super_admin());
 
 -- PLAYERS
 drop policy if exists "Lecture publique des joueurs" on public.players;
@@ -365,7 +373,8 @@ create policy "Ajout de joueur par l'admin du tournoi"
   on public.players for insert
   to authenticated
   with check (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -376,13 +385,15 @@ create policy "Modification de joueur par l'admin du tournoi"
   on public.players for update
   to authenticated
   using (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
   )
   with check (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -393,7 +404,8 @@ create policy "Suppression de joueur par l'admin du tournoi"
   on public.players for delete
   to authenticated
   using (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -410,7 +422,8 @@ create policy "Création de matchs par l'admin du tournoi"
   on public.matches for insert
   to authenticated
   with check (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -421,7 +434,8 @@ create policy "Suppression de matchs par l'admin du tournoi"
   on public.matches for delete
   to authenticated
   using (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -432,7 +446,8 @@ create policy "Mise à jour de match par admin ou joueurs du match"
   on public.matches for update
   to authenticated
   using (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )
@@ -442,7 +457,8 @@ create policy "Mise à jour de match par admin ou joueurs du match"
     )
   )
   with check (
-    exists (
+    public.is_super_admin()
+    or exists (
       select 1 from public.tournaments t
       where t.id = tournament_id and t.created_by = auth.uid()
     )

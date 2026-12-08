@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { createTournament } from '../lib/tournamentApi';
-import type { Tournament, TournamentFormat } from '../types/database';
+import type { RegistrationMode, Tournament, TournamentFormat } from '../types/database';
 
 interface CreateTournamentModalProps {
   open: boolean;
@@ -28,6 +28,19 @@ const FORMAT_OPTIONS: { value: TournamentFormat; label: string; desc: string }[]
   },
 ];
 
+const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: string }[] = [
+  {
+    value: 'automatic',
+    label: 'Automatique',
+    desc: 'Chaque joueur inscrit réserve sa place immédiatement',
+  },
+  {
+    value: 'on_request',
+    label: 'Sur demande',
+    desc: 'Les joueurs envoient une demande que vous acceptez ou refusez',
+  },
+];
+
 const PLAYER_PRESETS = [4, 8, 12, 16, 24, 32];
 
 export function CreateTournamentModal({
@@ -39,6 +52,10 @@ export function CreateTournamentModal({
   const [name, setName] = useState('');
   const [format, setFormat] = useState<TournamentFormat>('league');
   const [maxPlayers, setMaxPlayers] = useState<number>(8);
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode>('automatic');
+  const [startDate, setStartDate] = useState('');
+  const [rewardText, setRewardText] = useState('');
+  const [rulesText, setRulesText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,10 +82,18 @@ export function CreateTournamentModal({
         format,
         max_players: maxPlayers,
         created_by: userId,
+        registration_mode: registrationMode,
+        start_date: startDate ? new Date(startDate).toISOString() : null,
+        reward_text: rewardText.trim() || null,
+        rules_text: rulesText.trim() || null,
       });
       setName('');
       setFormat('league');
       setMaxPlayers(8);
+      setRegistrationMode('automatic');
+      setStartDate('');
+      setRewardText('');
+      setRulesText('');
       onCreated(created);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible de créer le tournoi.');
@@ -84,11 +109,11 @@ export function CreateTournamentModal({
       aria-modal="true"
       aria-labelledby="create-tournament-title"
     >
-      <div className="w-full sm:max-w-lg bg-[#1E1E1E] rounded-t-3xl sm:rounded-2xl border border-white/10 max-h-[92vh] flex flex-col animate-enter">
+      <div className="w-full sm:max-w-lg hud-card rounded-t-3xl sm:rounded-2xl border border-white/10 max-h-[92vh] flex flex-col animate-enter">
         <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto mt-3 sm:hidden" />
 
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
-          <h2 id="create-tournament-title" className="text-lg font-bold text-white">
+          <h2 id="create-tournament-title" className="text-lg font-bold text-white uppercase tracking-wide">
             Nouveau tournoi
           </h2>
           <button
@@ -118,13 +143,13 @@ export function CreateTournamentModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex. Ligue des Champions du Vendredi"
-              className="w-full min-h-[48px] px-4 rounded-xl bg-[#121212] border border-white/10 text-white placeholder-[#71717A] text-sm focus:outline-none focus:border-[#00A651]"
+              placeholder="Ex. Coupe eFootball Mobile du Dimanche"
+              className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
           </div>
 
           <div>
-            <span className="block text-sm font-medium text-[#D4D4D8] mb-2">Format</span>
+            <span className="block text-sm font-medium text-[#E2E8F0] mb-2">Format</span>
             <div className="space-y-2">
               {FORMAT_OPTIONS.map((opt) => {
                 const active = format === opt.value;
@@ -135,8 +160,8 @@ export function CreateTournamentModal({
                     onClick={() => setFormat(opt.value)}
                     className={`w-full min-h-[56px] text-left p-3.5 rounded-xl border transition-colors ${
                       active
-                        ? 'bg-[#00A651]/15 border-[#00A651] text-white'
-                        : 'bg-[#121212] border-white/[0.08] text-[#D4D4D8] hover:border-white/20'
+                        ? 'bg-[#FFE600]/15 border-[#FFE600] text-white'
+                        : 'bg-[#050B24]/85 border-white/[0.08] text-[#E2E8F0] hover:border-white/25'
                     }`}
                   >
                     <div className="font-semibold text-sm">{opt.label}</div>
@@ -148,11 +173,37 @@ export function CreateTournamentModal({
           </div>
 
           <div>
+            <span className="block text-sm font-medium text-[#D4D4D8] mb-2">
+              Mode d’inscription
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {REGISTRATION_OPTIONS.map((opt) => {
+                const active = registrationMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setRegistrationMode(opt.value)}
+                    className={`min-h-[56px] text-left p-3.5 rounded-xl border transition-colors ${
+                      active
+                        ? 'bg-[#FFE600]/15 border-[#FFE600] text-white'
+                        : 'bg-[#050B24]/85 border-white/[0.08] text-[#E2E8F0] hover:border-white/25'
+                    }`}
+                  >
+                    <div className="font-semibold text-sm">{opt.label}</div>
+                    <div className="text-xs text-[#B8C4E0] mt-0.5">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
             <div className="flex items-center justify-between mb-2">
-              <label htmlFor="t-max" className="text-sm font-medium text-[#D4D4D8]">
+              <label htmlFor="t-max" className="text-sm font-medium text-[#E2E8F0]">
                 Nombre de joueurs (4 à 32)
               </label>
-              <span className="font-mono-num text-sm font-bold text-[#00A651]">
+              <span className="font-mono-num text-sm font-bold text-[#FFE600]">
                 {maxPlayers} joueurs
               </span>
             </div>
@@ -165,8 +216,8 @@ export function CreateTournamentModal({
                   onClick={() => setMaxPlayers(preset)}
                   className={`min-h-[48px] rounded-xl font-mono-num text-sm font-semibold transition-colors ${
                     maxPlayers === preset
-                      ? 'bg-[#00A651] text-white'
-                      : 'bg-[#121212] border border-white/[0.08] text-[#D4D4D8] hover:border-white/20'
+                      ? 'bg-[#FFE600] text-[#050B24] font-bold'
+                      : 'bg-[#050B24]/85 border border-white/[0.08] text-[#E2E8F0] hover:border-white/25'
                   }`}
                 >
                   {preset}
@@ -181,7 +232,50 @@ export function CreateTournamentModal({
               max={32}
               value={maxPlayers}
               onChange={(e) => setMaxPlayers(Number(e.target.value))}
-              className="w-full accent-[#00A651] h-2 bg-[#121212] rounded-lg cursor-pointer"
+              className="w-full accent-[#FFE600] h-2 bg-[#050B24] rounded-lg cursor-pointer"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="t-start" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
+                Date de début (optionnel)
+              </label>
+              <input
+                id="t-start"
+                type="datetime-local"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="t-reward" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
+                Récompense champion
+              </label>
+              <input
+                id="t-reward"
+                type="text"
+                value={rewardText}
+                onChange={(e) => setRewardText(e.target.value)}
+                placeholder="Ex. Titre de champion"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="t-rules" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
+              Règlement et informations (optionnel)
+            </label>
+            <textarea
+              id="t-rules"
+              rows={3}
+              value={rulesText}
+              onChange={(e) => setRulesText(e.target.value)}
+              placeholder="Durée des matchs (6 min), forme aléatoire, capture d'écran obligatoire..."
+              className="w-full p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
           </div>
 
@@ -189,14 +283,14 @@ export function CreateTournamentModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-h-[48px] rounded-xl bg-[#2A2A2E] hover:bg-[#343438] text-white text-sm font-semibold transition-colors"
+              className="flex-1 min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold transition-colors"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 min-h-[48px] rounded-xl bg-[#00A651] hover:bg-[#009147] disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+              className="flex-1 min-h-[48px] rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-sm font-bold transition-all"
             >
               {submitting ? 'Création...' : 'Créer'}
             </button>

@@ -82,7 +82,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 bg-[#141414] rounded-xl mb-5">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-[#050B24] rounded-xl mb-5 border border-white/[0.08]">
           <button
             type="button"
             onClick={() => {
@@ -90,7 +90,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
               setError(null);
             }}
             className={`min-h-[48px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
-              mode === 'login' ? 'bg-[#2A2A2E] text-white' : 'text-[#A1A1AA] hover:text-white'
+              mode === 'login' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
             Se connecter
@@ -102,7 +102,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
               setError(null);
             }}
             className={`min-h-[48px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
-              mode === 'signup' ? 'bg-[#2A2A2E] text-white' : 'text-[#A1A1AA] hover:text-white'
+              mode === 'signup' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
             S’inscrire
@@ -116,7 +116,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
         )}
 
         {infoMessage && (
-          <div className="mb-4 p-3.5 rounded-xl bg-[#00A651]/15 border border-[#00A651]/30 text-sm text-[#86EFAC]">
+          <div className="mb-4 p-3.5 rounded-xl bg-[#34D399]/15 border border-[#34D399]/30 text-sm text-[#86EFAC]">
             {infoMessage}
           </div>
         )}
@@ -124,11 +124,11 @@ export function AuthView({ onSuccess }: AuthViewProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-pseudo" className="block text-sm font-medium text-[#D4D4D8] mb-1.5">
+              <label htmlFor="auth-pseudo" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
                 Pseudo eFootball
               </label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <UserIcon className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="auth-pseudo"
                   type="text"
@@ -136,18 +136,18 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                   value={pseudo}
                   onChange={(e) => setPseudo(e.target.value)}
                   placeholder="Ex. KylianFC93"
-                  className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#141414] border border-white/10 text-white placeholder-[#71717A] text-sm focus:outline-none focus:border-[#00A651]"
+                  className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-sm font-medium text-[#D4D4D8] mb-1.5">
+            <label htmlFor="auth-email" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
               Adresse e-mail
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="auth-email"
                 type="email"
@@ -156,17 +156,17 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="vous@exemple.com"
-                className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#141414] border border-white/10 text-white placeholder-[#71717A] text-sm focus:outline-none focus:border-[#00A651]"
+                className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-sm font-medium text-[#D4D4D8] mb-1.5">
+            <label htmlFor="auth-password" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
               Mot de passe
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="auth-password"
                 type="password"
@@ -176,7 +176,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="6 caractères minimum"
-                className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#141414] border border-white/10 text-white placeholder-[#71717A] text-sm focus:outline-none focus:border-[#00A651]"
+                className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
           </div>
@@ -184,7 +184,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full min-h-[48px] rounded-xl bg-[#00A651] hover:bg-[#009147] active:scale-[0.99] disabled:opacity-50 text-white font-semibold text-sm transition-all flex items-center justify-center"
+            className="w-full min-h-[48px] rounded-xl hud-btn-primary active:scale-[0.99] disabled:opacity-50 text-[#050B24] font-bold text-sm transition-all flex items-center justify-center"
           >
             {loading
               ? 'Chargement...'

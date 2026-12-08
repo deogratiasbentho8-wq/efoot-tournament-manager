@@ -50,14 +50,14 @@ export function StandingsTable({
                 <h3 className="text-sm font-display font-bold uppercase tracking-wider text-white">
                   Groupe {key}
                 </h3>
-                <span className="text-xs text-[#00A651] font-medium">Top 2 qualifiés</span>
+                <span className="text-xs text-[#FFE600] font-medium">Top 2 qualifiés</span>
               </div>
             )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[540px]">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-[#101216]/60 text-[11px] font-semibold text-[#71717A]">
+                  <tr className="border-b border-white/[0.08] bg-[#050B24]/60 text-[11px] font-semibold text-[#94A3B8]">
                     <th className="py-3 pl-4 pr-2 w-10 text-center">#</th>
                     <th className="py-3 px-2">Joueur</th>
                     <th className="py-3 px-2 text-center w-10" title="Matchs joués">MJ</th>
@@ -87,8 +87,8 @@ export function StandingsTable({
                           <span
                             className={`font-mono-num text-xs font-bold inline-flex items-center justify-center w-6 h-6 rounded-md ${
                               isQualifiedZone
-                                ? 'bg-[#00A651]/20 text-[#00A651] border border-[#00A651]/40'
-                                : 'text-[#A1A1AA]'
+                                ? 'bg-[#FFE600]/20 text-[#FFE600] border border-[#FFE600]/40'
+                                : 'text-[#94A3B8]'
                             }`}
                           >
                             {pos}
@@ -122,15 +122,15 @@ export function StandingsTable({
                         <td
                           className={`py-3 px-2 text-center font-mono-num text-xs font-medium ${
                             row.db > 0
-                              ? 'text-[#00A651]'
+                              ? 'text-[#34D399]'
                               : row.db < 0
                               ? 'text-[#F87171]'
-                              : 'text-[#A1A1AA]'
+                              : 'text-[#94A3B8]'
                           }`}
                         >
                           {row.db > 0 ? `+${row.db}` : row.db}
                         </td>
-                        <td className="py-3 px-2 text-center font-mono-num text-sm font-bold text-white">
+                        <td className="py-3 px-2 text-center font-mono-num text-sm font-bold text-[#FFE600]">
                           {row.pts}
                         </td>
                         <td className="py-3 pl-2 pr-4">

@@ -7,9 +7,12 @@ import type {
   Match,
   Player,
   Profile,
+  RegistrationMode,
+  RegistrationStatus,
   StandingRow,
   Tournament,
   TournamentFormat,
+  TournamentRoundDeadline,
 } from '../types/database';
 
 function requireClient() {
@@ -53,19 +56,52 @@ export async function updateMyProfile(userId: string, pseudo: string): Promise<P
   return data as Profile;
 }
 
+export async function banUserProfile(profileId: string, reason: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('profiles')
+    .update({
+      is_banned: true,
+      banned_reason: reason.trim() || 'Capture truquée ou comportement anti-fair-play',
+      banned_at: new Date().toISOString(),
+    })
+    .eq('id', profileId);
+
+  if (error) throw error;
+}
+
+export async function unbanUserProfile(profileId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('profiles')
+    .update({
+      is_banned: false,
+      banned_reason: null,
+      banned_at: null,
+    })
+    .eq('id', profileId);
+
+  if (error) throw error;
+}
+
 export interface TournamentBundle {
   tournament: Tournament;
   players: Player[];
   matches: Match[];
   standings: StandingRow[];
+  roundDeadlines: TournamentRoundDeadline[];
 }
 
 export async function fetchTournamentDetail(tournamentId: string): Promise<TournamentBundle> {
   const client = requireClient();
 
-  const [tRes, pRes, mRes, sRes] = await Promise.all([
+  const [tRes, pRes, mRes, sRes, dRes] = await Promise.all([
     client.from('tournaments').select('*').eq('id', tournamentId).single(),
-    client.from('players').select('*').eq('tournament_id', tournamentId).order('created_at', { ascending: true }),
+    client
+      .from('players')
+      .select('*')
+      .eq('tournament_id', tournamentId)
+      .order('created_at', { ascending: true }),
     client
       .from('matches')
       .select('*')
@@ -73,6 +109,11 @@ export async function fetchTournamentDetail(tournamentId: string): Promise<Tourn
       .order('round', { ascending: true })
       .order('match_order', { ascending: true }),
     client.from('standings_view').select('*').eq('tournament_id', tournamentId),
+    client
+      .from('tournament_round_deadlines')
+      .select('*')
+      .eq('tournament_id', tournamentId)
+      .order('round', { ascending: true }),
   ]);
 
   if (tRes.error) throw tRes.error;
@@ -80,11 +121,15 @@ export async function fetchTournamentDetail(tournamentId: string): Promise<Tourn
   if (mRes.error) throw mRes.error;
   if (sRes.error) throw sRes.error;
 
+  // Tolère l'absence éventuelle de la table si migration_v2 n'est pas encore exécutée
+  const roundDeadlines = dRes.error ? [] : ((dRes.data ?? []) as TournamentRoundDeadline[]);
+
   return {
     tournament: tRes.data as Tournament,
     players: (pRes.data ?? []) as Player[],
     matches: (mRes.data ?? []) as Match[],
     standings: (sRes.data ?? []) as StandingRow[],
+    roundDeadlines,
   };
 }
 
@@ -93,6 +138,10 @@ export async function createTournament(input: {
   format: TournamentFormat;
   max_players: number;
   created_by: string;
+  registration_mode?: RegistrationMode;
+  start_date?: string | null;
+  reward_text?: string | null;
+  rules_text?: string | null;
 }): Promise<Tournament> {
   const client = requireClient();
   const { data, error } = await client
@@ -103,7 +152,32 @@ export async function createTournament(input: {
       max_players: input.max_players,
       created_by: input.created_by,
       status: 'draft',
+      registration_mode: input.registration_mode ?? 'automatic',
+      start_date: input.start_date ?? null,
+      reward_text: input.reward_text ?? null,
+      rules_text: input.rules_text ?? null,
     })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Tournament;
+}
+
+export async function updateTournamentInfo(
+  tournamentId: string,
+  updates: {
+    start_date?: string | null;
+    reward_text?: string | null;
+    rules_text?: string | null;
+    registration_mode?: RegistrationMode;
+  }
+): Promise<Tournament> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('tournaments')
+    .update(updates)
+    .eq('id', tournamentId)
     .select()
     .single();
 
@@ -117,22 +191,63 @@ export async function addPlayerToTournament(input: {
   team_name: string;
   user_id: string | null;
   photo_url?: string | null;
+  registration_status?: RegistrationStatus;
+  referred_by?: string | null;
 }): Promise<Player> {
   const client = requireClient();
+  const payload: Record<string, unknown> = {
+    tournament_id: input.tournament_id,
+    pseudo: input.pseudo.trim(),
+    team_name: input.team_name.trim(),
+    user_id: input.user_id || null,
+    photo_url: input.photo_url || null,
+    registration_status: input.registration_status ?? 'approved',
+  };
+
+  if (input.referred_by && input.referred_by !== input.user_id) {
+    payload.referred_by = input.referred_by;
+  }
+
   const { data, error } = await client
     .from('players')
-    .insert({
-      tournament_id: input.tournament_id,
-      pseudo: input.pseudo.trim(),
-      team_name: input.team_name.trim(),
-      user_id: input.user_id || null,
-      photo_url: input.photo_url || null,
-    })
+    .insert(payload)
     .select()
     .single();
 
   if (error) throw error;
   return data as Player;
+}
+
+export async function registerForTournament(input: {
+  tournament: Tournament;
+  userId: string;
+  pseudo: string;
+  team_name: string;
+  referredBy?: string | null;
+}): Promise<Player> {
+  const status: RegistrationStatus =
+    input.tournament.registration_mode === 'on_request' ? 'pending' : 'approved';
+
+  return addPlayerToTournament({
+    tournament_id: input.tournament.id,
+    pseudo: input.pseudo,
+    team_name: input.team_name,
+    user_id: input.userId,
+    registration_status: status,
+    referred_by: input.referredBy && input.referredBy !== input.userId ? input.referredBy : null,
+  });
+}
+
+export async function updatePlayerRegistrationStatus(
+  playerId: string,
+  registration_status: RegistrationStatus
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('players')
+    .update({ registration_status })
+    .eq('id', playerId);
+  if (error) throw error;
 }
 
 export async function removePlayerFromTournament(playerId: string): Promise<void> {
@@ -146,7 +261,14 @@ export async function launchTournament(
   players: Player[]
 ): Promise<void> {
   const client = requireClient();
-  const generated = generateTournamentMatches(tournament.id, tournament.format, players);
+  const approvedPlayers = players.filter(
+    (p) => !p.registration_status || p.registration_status === 'approved'
+  );
+  const generated = generateTournamentMatches(
+    tournament.id,
+    tournament.format,
+    approvedPlayers
+  );
 
   // Insérer par round décroissant afin que chaque next_match_id existe déjà en base
   const roundsDesc = Array.from(new Set(generated.map((m) => m.round))).sort((a, b) => b - a);
@@ -165,14 +287,188 @@ export async function launchTournament(
   if (updateErr) throw updateErr;
 }
 
+// ============================================================================
+// ÉTAPE B : Dates limites par tour, disponibilité, prolongation 48h, annulation, forfait
+// ============================================================================
+
+export async function setRoundDeadline(input: {
+  tournamentId: string;
+  round: number;
+  groupLabel: string;
+  deadlineAt: string;
+}): Promise<void> {
+  const client = requireClient();
+  const isoDeadline = new Date(input.deadlineAt).toISOString();
+
+  const { error: upsertErr } = await client.from('tournament_round_deadlines').upsert(
+    {
+      tournament_id: input.tournamentId,
+      round: input.round,
+      group_label: input.groupLabel,
+      deadline_at: isoDeadline,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'tournament_id,round,group_label' }
+  );
+  if (upsertErr) throw upsertErr;
+
+  let query = client
+    .from('matches')
+    .update({ deadline_at: isoDeadline })
+    .eq('tournament_id', input.tournamentId)
+    .eq('round', input.round)
+    .in('status', ['scheduled', 'pending_confirmation', 'disputed']);
+
+  if (input.groupLabel) {
+    query = query.eq('group_label', input.groupLabel);
+  } else {
+    query = query.is('group_label', null);
+  }
+
+  const { error: matchErr } = await query;
+  if (matchErr) throw matchErr;
+}
+
+export async function claimOpponentReady(matchId: string, userId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('matches')
+    .update({
+      ready_claimed_by: userId,
+      ready_claimed_at: new Date().toISOString(),
+    })
+    .eq('id', matchId);
+
+  if (error) throw error;
+}
+
+export async function requestMatchExtension(matchId: string, userId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('matches')
+    .update({
+      extension_requested_by: userId,
+      extension_status: 'pending',
+    })
+    .eq('id', matchId);
+
+  if (error) throw error;
+}
+
+export async function respondMatchExtension(input: {
+  match: Match;
+  accept: boolean;
+}): Promise<void> {
+  const client = requireClient();
+
+  if (!input.accept) {
+    const { error } = await client
+      .from('matches')
+      .update({ extension_status: 'rejected' })
+      .eq('id', input.match.id);
+    if (error) throw error;
+    return;
+  }
+
+  const baseMs = Math.max(
+    Date.now(),
+    input.match.deadline_at ? new Date(input.match.deadline_at).getTime() : Date.now()
+  );
+  const extendedIso = new Date(baseMs + 48 * 60 * 60 * 1000).toISOString();
+
+  const { error } = await client
+    .from('matches')
+    .update({
+      deadline_at: extendedIso,
+      extension_status: 'accepted',
+    })
+    .eq('id', input.match.id);
+
+  if (error) throw error;
+}
+
+export async function requestMatchCancel(matchId: string, userId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('matches')
+    .update({
+      cancel_requested_by: userId,
+      cancel_status: 'pending',
+    })
+    .eq('id', matchId);
+
+  if (error) throw error;
+}
+
+export async function respondMatchCancel(input: {
+  matchId: string;
+  accept: boolean;
+}): Promise<void> {
+  const client = requireClient();
+  const updates = input.accept
+    ? { cancel_status: 'accepted', status: 'cancelled' }
+    : { cancel_status: 'rejected' };
+
+  const { error } = await client
+    .from('matches')
+    .update(updates)
+    .eq('id', input.matchId);
+
+  if (error) throw error;
+}
+
+export async function declareMatchForfeit(input: {
+  match: Match;
+  tournament: Tournament;
+  winnerSlot: 'p1' | 'p2';
+  adminUserId: string;
+}): Promise<void> {
+  const client = requireClient();
+  const winnerPlayerId =
+    input.winnerSlot === 'p1' ? input.match.player1_id : input.match.player2_id;
+  if (!winnerPlayerId) {
+    throw new Error('Le joueur gagnant par forfait doit être défini.');
+  }
+
+  const score1 = input.winnerSlot === 'p1' ? 3 : 0;
+  const score2 = input.winnerSlot === 'p2' ? 3 : 0;
+
+  const { error } = await client
+    .from('matches')
+    .update({
+      score1,
+      score2,
+      penalties1: null,
+      penalties2: null,
+      status: 'finished',
+      is_forfeit: true,
+      forfeit_winner_player_id: winnerPlayerId,
+      submitted_by: input.match.submitted_by ?? input.adminUserId,
+      confirmed_by: input.adminUserId,
+      admin_decided_at: new Date().toISOString(),
+    })
+    .eq('id', input.match.id);
+
+  if (error) throw error;
+
+  if (input.tournament.format === 'groups_knockout' && input.match.group_label) {
+    await tryPopulateKnockoutStage(input.tournament.id);
+  }
+}
+
+// ============================================================================
+// ÉTAPE C : Captures obligatoires, double déclaration & litiges, recours 48h
+// ============================================================================
+
 export async function uploadMatchProof(
   tournamentId: string,
   matchId: string,
-  file: File
+  file: File,
+  tag = 'proof'
 ): Promise<string> {
   const client = requireClient();
   const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-  const filePath = `${tournamentId}/${matchId}-${Date.now()}.${ext}`;
+  const filePath = `${tournamentId}/${matchId}-${tag}-${Date.now()}.${ext}`;
 
   const { error: uploadErr } = await client.storage
     .from('match-proofs')
@@ -182,6 +478,124 @@ export async function uploadMatchProof(
 
   const { data } = client.storage.from('match-proofs').getPublicUrl(filePath);
   return data.publicUrl;
+}
+
+export async function submitPlayerMatchScore(input: {
+  match: Match;
+  tournament: Tournament;
+  slot: 'p1' | 'p2';
+  score1: number;
+  score2: number;
+  penalties1: number | null;
+  penalties2: number | null;
+  proofFile: File;
+  userId: string;
+}): Promise<'pending_confirmation' | 'finished' | 'disputed'> {
+  const client = requireClient();
+  const proofUrl = await uploadMatchProof(
+    input.tournament.id,
+    input.match.id,
+    input.proofFile,
+    input.slot
+  );
+  const nowIso = new Date().toISOString();
+
+  const slotPayload =
+    input.slot === 'p1'
+      ? {
+          p1_score1: input.score1,
+          p1_score2: input.score2,
+          p1_pen1: input.penalties1,
+          p1_pen2: input.penalties2,
+          p1_proof_url: proofUrl,
+          p1_submitted_at: nowIso,
+        }
+      : {
+          p2_score1: input.score1,
+          p2_score2: input.score2,
+          p2_pen1: input.penalties1,
+          p2_pen2: input.penalties2,
+          p2_proof_url: proofUrl,
+          p2_submitted_at: nowIso,
+        };
+
+  const otherSubmitted =
+    input.slot === 'p1'
+      ? Boolean(input.match.p2_submitted_at)
+      : Boolean(input.match.p1_submitted_at);
+
+  let nextStatus: 'pending_confirmation' | 'finished' | 'disputed' = 'pending_confirmation';
+  let updatePayload: Record<string, unknown> = {
+    ...slotPayload,
+  };
+
+  if (!otherSubmitted && input.match.submitted_by === null) {
+    // Premier joueur à déclarer
+    updatePayload = {
+      ...updatePayload,
+      score1: input.score1,
+      score2: input.score2,
+      penalties1: input.penalties1,
+      penalties2: input.penalties2,
+      proof_image_url: proofUrl,
+      submitted_by: input.userId,
+      confirmed_by: null,
+      status: 'pending_confirmation',
+    };
+    nextStatus = 'pending_confirmation';
+  } else {
+    // Le deuxième joueur vient de déclarer (ou répond à une déclaration existante)
+    const otherS1 =
+      input.slot === 'p1' ? input.match.p2_score1 ?? input.match.score1 : input.match.p1_score1 ?? input.match.score1;
+    const otherS2 =
+      input.slot === 'p1' ? input.match.p2_score2 ?? input.match.score2 : input.match.p1_score2 ?? input.match.score2;
+    const otherP1 =
+      input.slot === 'p1' ? input.match.p2_pen1 ?? input.match.penalties1 : input.match.p1_pen1 ?? input.match.penalties1;
+    const otherP2 =
+      input.slot === 'p1' ? input.match.p2_pen2 ?? input.match.penalties2 : input.match.p1_pen2 ?? input.match.penalties2;
+
+    const scoresMatch =
+      otherS1 === input.score1 &&
+      otherS2 === input.score2 &&
+      (otherP1 ?? null) === (input.penalties1 ?? null) &&
+      (otherP2 ?? null) === (input.penalties2 ?? null);
+
+    if (scoresMatch) {
+      nextStatus = 'finished';
+      updatePayload = {
+        ...updatePayload,
+        score1: input.score1,
+        score2: input.score2,
+        penalties1: input.penalties1,
+        penalties2: input.penalties2,
+        confirmed_by: input.userId,
+        status: 'finished',
+      };
+    } else {
+      nextStatus = 'disputed';
+      updatePayload = {
+        ...updatePayload,
+        status: 'disputed',
+      };
+    }
+  }
+
+  const { error } = await client
+    .from('matches')
+    .update(updatePayload)
+    .eq('id', input.match.id);
+
+  if (error) throw error;
+
+  if (
+    nextStatus === 'finished' &&
+    input.tournament.format === 'groups_knockout' &&
+    input.match.group_label
+  ) {
+    await tryPopulateKnockoutStage(input.tournament.id);
+  }
+
+  return nextStatus;
 }
 
 export async function submitMatchScore(input: {
@@ -236,7 +650,6 @@ export async function confirmMatchScore(input: {
 
   if (error) throw error;
 
-  // Vérifier si la phase de groupes vient de se terminer pour alimenter la phase finale
   if (input.tournament.format === 'groups_knockout' && input.match.group_label) {
     await tryPopulateKnockoutStage(input.tournament.id);
   }
@@ -248,6 +661,40 @@ export async function disputeMatchScore(matchId: string): Promise<void> {
     .from('matches')
     .update({ status: 'disputed' })
     .eq('id', matchId);
+
+  if (error) throw error;
+}
+
+export async function requestMatchAppeal(input: {
+  match: Match;
+  tournamentId: string;
+  userId: string;
+  reason: string;
+  proofFile?: File | null;
+}): Promise<void> {
+  const client = requireClient();
+  let appealProofUrl: string | null = null;
+  if (input.proofFile) {
+    appealProofUrl = await uploadMatchProof(
+      input.tournamentId,
+      input.match.id,
+      input.proofFile,
+      'appeal'
+    );
+  }
+
+  const { error } = await client
+    .from('matches')
+    .update({
+      appeal_used: true,
+      appeal_status: 'pending',
+      appeal_requested_by: input.userId,
+      appeal_reason: input.reason.trim(),
+      appeal_proof_url: appealProofUrl,
+      appeal_requested_at: new Date().toISOString(),
+      status: 'disputed',
+    })
+    .eq('id', input.match.id);
 
   if (error) throw error;
 }
@@ -270,18 +717,27 @@ export async function adminResolveOrEditMatchScore(input: {
     proofUrl = await uploadMatchProof(input.tournament.id, input.match.id, input.proofFile);
   }
 
+  const updatePayload: Record<string, unknown> = {
+    score1: input.score1,
+    score2: input.score2,
+    penalties1: input.penalties1,
+    penalties2: input.penalties2,
+    proof_image_url: proofUrl,
+    status: 'finished',
+    is_forfeit: false,
+    forfeit_winner_player_id: null,
+    submitted_by: input.match.submitted_by ?? input.adminUserId,
+    confirmed_by: input.adminUserId,
+    admin_decided_at: new Date().toISOString(),
+  };
+
+  if (input.match.appeal_status === 'pending') {
+    updatePayload.appeal_status = 'resolved';
+  }
+
   const { error } = await client
     .from('matches')
-    .update({
-      score1: input.score1,
-      score2: input.score2,
-      penalties1: input.penalties1,
-      penalties2: input.penalties2,
-      proof_image_url: proofUrl,
-      status: 'finished',
-      submitted_by: input.match.submitted_by ?? input.adminUserId,
-      confirmed_by: input.adminUserId,
-    })
+    .update(updatePayload)
     .eq('id', input.match.id);
 
   if (error) throw error;
@@ -305,7 +761,9 @@ export async function tryPopulateKnockoutStage(tournamentId: string): Promise<bo
   const groupMatches = matches.filter((m) => Boolean(m.group_label));
   if (groupMatches.length === 0) return false;
 
-  const allGroupsFinished = groupMatches.every((m) => m.status === 'finished');
+  const allGroupsFinished = groupMatches.every(
+    (m) => m.status === 'finished' || m.status === 'cancelled'
+  );
   if (!allGroupsFinished) return false;
 
   const knockoutMatches = matches
@@ -355,7 +813,6 @@ export interface UserMatchItem {
 export async function fetchMyMatches(userId: string): Promise<UserMatchItem[]> {
   const client = requireClient();
 
-  // Trouver tous les enregistrements players liés à cet utilisateur
   const { data: myPlayers, error: pErr } = await client
     .from('players')
     .select('id, tournament_id')
@@ -396,4 +853,51 @@ export async function fetchMyMatches(userId: string): Promise<UserMatchItem[]> {
       player1: m.player1_id ? pMap.get(m.player1_id) ?? null : null,
       player2: m.player2_id ? pMap.get(m.player2_id) ?? null : null,
     }));
+}
+
+export interface AdminDashboardData {
+  tournaments: Tournament[];
+  players: Player[];
+  matches: Match[];
+  profiles: Profile[];
+}
+
+export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
+  const client = requireClient();
+
+  const [tRes, pRes, mRes, profRes] = await Promise.all([
+    client.from('tournaments').select('*').order('created_at', { ascending: false }),
+    client.from('players').select('*').order('created_at', { ascending: false }),
+    client.from('matches').select('*').order('updated_at', { ascending: false }),
+    client.from('profiles').select('*').order('pseudo', { ascending: true }),
+  ]);
+
+  if (tRes.error) throw tRes.error;
+  if (pRes.error) throw pRes.error;
+  if (mRes.error) throw mRes.error;
+  if (profRes.error) throw profRes.error;
+
+  return {
+    tournaments: (tRes.data ?? []) as Tournament[],
+    players: (pRes.data ?? []) as Player[],
+    matches: (mRes.data ?? []) as Match[],
+    profiles: (profRes.data ?? []) as Profile[],
+  };
+}
+
+export const fetchLeaderboardBundle = fetchAdminDashboardData;
+
+export async function deleteTournament(tournamentId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('tournaments').delete().eq('id', tournamentId);
+  if (error) throw error;
+}
+
+export async function reopenTournament(tournamentId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('tournaments')
+    .update({ status: 'ongoing' })
+    .eq('id', tournamentId);
+  if (error) throw error;
 }

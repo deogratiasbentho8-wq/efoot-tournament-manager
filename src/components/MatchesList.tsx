@@ -62,7 +62,7 @@ export function MatchesList({
               const isBye =
                 m.status === 'finished' &&
                 ((m.player1_id && !m.player2_id) || (!m.player1_id && m.player2_id));
-              const clickable = Boolean(m.player1_id && m.player2_id);
+              const clickable = !isBye;
 
               return (
                 <button
@@ -70,16 +70,16 @@ export function MatchesList({
                   type="button"
                   disabled={!clickable}
                   onClick={() => clickable && onSelectMatch(m)}
-                  className="w-full text-left px-4 py-3.5 min-h-[72px] hover:bg-white/[0.03] disabled:hover:bg-transparent disabled:opacity-65 transition-colors flex items-center justify-between gap-3"
+                  className="group w-full text-left px-4 py-3.5 min-h-[72px] hover:bg-white/[0.04] disabled:hover:bg-transparent disabled:opacity-65 transition-colors flex items-center justify-between gap-3"
                 >
                   {/* Joueur 1 */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <Avatar name={p1?.pseudo ?? '?'} src={p1?.photo_url} size="sm" />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">
+                      <div className="text-sm font-semibold text-white group-hover:text-[#FFE600] transition-colors truncate">
                         {p1?.pseudo ?? 'À déterminer'}
                       </div>
-                      <div className="text-xs text-[#71717A] truncate">
+                      <div className="text-xs text-[#94A3B8] truncate">
                         {p1?.team_name ?? '—'}
                       </div>
                     </div>
@@ -87,22 +87,22 @@ export function MatchesList({
 
                   {/* Scoreboard central encastré */}
                   <div className="flex flex-col items-center justify-center shrink-0 min-w-[92px]">
-                    <div className="hud-score-box px-3 py-1 rounded-xl flex items-center gap-1.5">
+                    <div className="hud-score-box group-hover:border-[#FFE600]/45 group-hover:scale-105 transition-all duration-200 px-3 py-1 rounded-xl flex items-center gap-1.5">
                       {isBye ? (
-                        <span className="text-xs font-medium text-[#A1A1AA]">Bye</span>
+                        <span className="text-xs font-medium text-[#B8C4E0]">Bye</span>
                       ) : m.score1 !== null && m.score2 !== null ? (
                         <>
                           <span className="font-mono-num text-base font-bold text-white">
                             {m.score1} - {m.score2}
                           </span>
                           {m.penalties1 !== null && m.penalties2 !== null && (
-                            <span className="font-mono-num text-[11px] text-[#00A651]">
+                            <span className="font-mono-num text-[11px] text-[#FFE600]">
                               ({m.penalties1}-{m.penalties2})
                             </span>
                           )}
                         </>
                       ) : (
-                        <span className="font-mono-num text-xs font-semibold text-[#71717A]">
+                        <span className="font-mono-num text-xs font-semibold text-[#FFE600]/90">
                           VS
                         </span>
                       )}
@@ -110,12 +110,12 @@ export function MatchesList({
 
                     <div className="flex items-center gap-1 mt-1 text-[11px]">
                       {m.status === 'finished' ? (
-                        <span className="text-[#00A651] flex items-center gap-1">
+                        <span className="text-[#34D399] flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>{isBye ? 'Qualifié' : 'Terminé'}</span>
                         </span>
                       ) : m.status === 'pending_confirmation' ? (
-                        <span className="text-[#FBBF24] flex items-center gap-1">
+                        <span className="text-[#FFE600] flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           <span>À confirmer</span>
                         </span>
@@ -125,11 +125,11 @@ export function MatchesList({
                           <span>Litige</span>
                         </span>
                       ) : (
-                        <span className="text-[#71717A]">{formatMatchStatus(m.status)}</span>
+                        <span className="text-[#94A3B8]">{formatMatchStatus(m.status)}</span>
                       )}
 
                       {m.proof_image_url && (
-                        <Camera className="w-3 h-3 text-[#A1A1AA] ml-1" aria-label="Preuve jointe" />
+                        <Camera className="w-3 h-3 text-[#B8C4E0] ml-1" aria-label="Preuve jointe" />
                       )}
                     </div>
                   </div>
@@ -137,10 +137,10 @@ export function MatchesList({
                   {/* Joueur 2 */}
                   <div className="flex items-center justify-end gap-2.5 min-w-0 flex-1 text-right">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">
+                      <div className="text-sm font-semibold text-white group-hover:text-[#FFE600] transition-colors truncate">
                         {isBye ? 'Bye' : p2?.pseudo ?? 'À déterminer'}
                       </div>
-                      <div className="text-xs text-[#71717A] truncate">
+                      <div className="text-xs text-[#94A3B8] truncate">
                         {isBye ? 'Qualification auto.' : p2?.team_name ?? '—'}
                       </div>
                     </div>

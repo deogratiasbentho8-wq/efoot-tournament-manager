@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronRight, Plus, Trophy } from 'lucide-react';
 import { formatTournamentStatus, formatTournamentType } from '../lib/formatters';
 import type { Tournament } from '../types/database';
+import messiNeymarWide from '../assets/images/efootball_messi_neymar_wide_1796681353433.jpg';
 
 interface HomeViewProps {
   tournaments: Tournament[];
@@ -11,8 +12,6 @@ interface HomeViewProps {
   onOpenCreate: () => void;
   onRefresh: () => void;
 }
-
-const ARENA_HERO_IMAGE = '/src/assets/images/efoot_futuristic_arena_1796589922023.jpg';
 
 export function HomeView({
   tournaments,
@@ -38,30 +37,72 @@ export function HomeView({
   const visibleList = filter === 'ongoing' ? ongoingTournaments : finishedTournaments;
 
   return (
-    <div className="space-y-5 animate-enter">
-      {/* Bannière arène futuriste */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/[0.1] bg-[#14171C] min-h-[188px] sm:min-h-[210px] flex items-end">
+    <div className="space-y-6 animate-enter">
+      {/* Bannière épurée façon écran d'accueil officiel eFootball */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/[0.12] bg-[#08133A]/70 min-h-[196px] sm:min-h-[228px] flex items-end">
         {!heroImgFailed && (
           <img
-            src={ARENA_HERO_IMAGE}
-            alt="Stade eFootball futuriste illuminé"
+            src={messiNeymarWide}
+            alt="Messi et Neymar dans l'arène eFootball"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
+            className="absolute inset-0 w-full h-full object-cover object-top opacity-80 arena-hero-pan"
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/70 to-black/25"
+          className="absolute inset-0 bg-gradient-to-t from-[#050B24] via-[#050B24]/55 to-transparent"
         />
+
+        {/* Séquence tactique animée (action de jeu en mouvement) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 360 150"
+          className="pointer-events-none select-none absolute right-3 top-3 w-48 sm:w-64 h-auto opacity-75"
+        >
+          <defs>
+            <path
+              id="heroGoalPlay"
+              d="M 28 118 Q 105 62 178 78 T 318 38"
+              fill="none"
+            />
+          </defs>
+          {/* Demi-terrain stylisé */}
+          <g stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" fill="none">
+            <rect x="215" y="14" width="130" height="72" rx="4" />
+            <rect x="285" y="28" width="60" height="44" rx="2" />
+            <path d="M 215 36 A 26 26 0 0 0 215 64" />
+          </g>
+          {/* Trajectoire de passe animée */}
+          <use
+            href="#heroGoalPlay"
+            stroke="#FFE600"
+            strokeOpacity="0.65"
+            strokeWidth="2"
+            strokeDasharray="6 8"
+            className="pitch-pass-flow"
+          />
+          {/* Relais joueurs en mouvement */}
+          <circle cx="178" cy="78" r="5" fill="none" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1.4" className="tactical-node-drift" />
+          <circle cx="318" cy="38" r="7" fill="none" stroke="#FFE600" strokeOpacity="0.7" strokeWidth="1.4" className="tactical-node-drift-alt" />
+          {/* Ballon en déplacement continu */}
+          <g className="ball-motion-group">
+            <animateMotion dur="4.2s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#heroGoalPlay" />
+            </animateMotion>
+            <circle r="8.5" fill="rgba(255,230,0,0.28)" />
+            <circle r="5" fill="#FFFFFF" stroke="#050B24" strokeWidth="1.2" />
+            <polygon points="0,-2.4 2.2,-0.7 1.4,2 -1.4,2 -2.2,-0.7" fill="#050B24" />
+          </g>
+        </svg>
 
         <div className="relative z-10 w-full p-5 sm:p-7 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-wide uppercase">
               Tournois eFootball
             </h1>
-            <p className="text-sm text-[#D4D4D8] mt-1">
-              <span className="font-mono-num text-[#00A651] font-semibold">
+            <p className="text-sm text-[#CBD5E1] mt-1">
+              <span className="font-mono-num text-[#FFE600] font-semibold">
                 {ongoingTournaments.length}
               </span>{' '}
               en cours ·{' '}
@@ -75,7 +116,7 @@ export function HomeView({
           <button
             type="button"
             onClick={onOpenCreate}
-            className="min-h-[48px] px-5 rounded-xl hud-btn-primary active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0"
+            className="min-h-[48px] px-5 rounded-xl hud-btn-primary active:scale-[0.98] text-[#050B24] font-bold text-sm flex items-center justify-center gap-2 transition-transform whitespace-nowrap shrink-0"
           >
             <Plus className="w-5 h-5" />
             <span>Créer un tournoi</span>
@@ -90,8 +131,8 @@ export function HomeView({
           onClick={() => setFilter('ongoing')}
           className={`min-h-[48px] px-5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
             filter === 'ongoing'
-              ? 'bg-[#00A651] text-white shadow-[0_0_16px_-4px_rgba(0,166,81,0.6)]'
-              : 'text-[#A1A1AA] hover:text-white'
+              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
+              : 'text-[#B8C4E0] hover:text-white'
           }`}
         >
           En cours ({ongoingTournaments.length})
@@ -101,8 +142,8 @@ export function HomeView({
           onClick={() => setFilter('finished')}
           className={`min-h-[48px] px-5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
             filter === 'finished'
-              ? 'bg-[#00A651] text-white shadow-[0_0_16px_-4px_rgba(0,166,81,0.6)]'
-              : 'text-[#A1A1AA] hover:text-white'
+              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
+              : 'text-[#B8C4E0] hover:text-white'
           }`}
         >
           Terminés ({finishedTournaments.length})
@@ -110,12 +151,12 @@ export function HomeView({
       </div>
 
       {error && (
-        <div className="hud-card rounded-2xl p-4 border-[#DC2626]/40 flex items-center justify-between gap-3">
+        <div className="hud-card rounded-2xl p-4 border-[#EF4444]/40 flex items-center justify-between gap-3">
           <p className="text-sm text-[#FCA5A5]">{error}</p>
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[48px] px-4 rounded-xl bg-[#2A2A2E] text-white text-sm font-medium shrink-0"
+            className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-medium shrink-0"
           >
             Réessayer
           </button>
@@ -130,13 +171,13 @@ export function HomeView({
         </div>
       ) : visibleList.length === 0 ? (
         <div className="hud-card rounded-2xl p-8 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-[#101216] border border-white/10 text-[#00A651] flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#050B24]/80 border border-white/10 text-[#FFE600] flex items-center justify-center mx-auto mb-3 tactical-node-drift">
             <Trophy className="w-6 h-6" />
           </div>
           <h2 className="text-base font-bold text-white">
             {filter === 'ongoing' ? 'Aucun tournoi en cours' : 'Aucun tournoi terminé'}
           </h2>
-          <p className="text-sm text-[#A1A1AA] mt-1 max-w-sm mx-auto">
+          <p className="text-sm text-[#B8C4E0] mt-1 max-w-sm mx-auto">
             {filter === 'ongoing'
               ? 'Créez votre premier tournoi entre amis et invitez les participants.'
               : 'Les compétitions clôturées apparaîtront ici avec leur palmarès.'}
@@ -145,7 +186,7 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenCreate}
-              className="mt-5 min-h-[48px] px-5 rounded-xl hud-btn-primary text-white text-sm font-semibold inline-flex items-center gap-2 transition-all"
+              className="mt-5 min-h-[48px] px-5 rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold inline-flex items-center gap-2 transition-transform"
             >
               <Plus className="w-4 h-4" />
               <span>Créer un tournoi</span>
@@ -159,13 +200,13 @@ export function HomeView({
               key={t.id}
               type="button"
               onClick={() => onSelectTournament(t.id)}
-              className="w-full min-h-[82px] text-left hud-card hover:border-[#00A651]/50 active:scale-[0.99] rounded-2xl p-4 sm:p-5 transition-all flex items-center justify-between gap-4 group"
+              className="w-full min-h-[82px] text-left hud-card hover:border-[#FFE600]/45 hover:-translate-y-0.5 active:scale-[0.99] rounded-2xl p-4 sm:p-5 transition-all duration-200 flex items-center justify-between gap-4 group"
             >
               <div className="min-w-0 flex-1">
-                <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#00A651] transition-colors tracking-wide">
+                <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#FFE600] transition-colors tracking-wide">
                   {t.name}
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#A1A1AA] mt-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#B8C4E0] mt-1">
                   <span>{formatTournamentType(t.format)}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono-num">{t.max_players} joueurs max</span>
@@ -173,10 +214,10 @@ export function HomeView({
                   <span
                     className={
                       t.status === 'ongoing'
-                        ? 'text-[#00A651] font-medium'
+                        ? 'text-[#34D399] font-medium'
                         : t.status === 'draft'
-                        ? 'text-[#FBBF24] font-medium'
-                        : 'text-[#A1A1AA]'
+                        ? 'text-[#FFE600] font-medium'
+                        : 'text-[#94A3B8]'
                     }
                   >
                     {formatTournamentStatus(t.status)}
@@ -184,8 +225,8 @@ export function HomeView({
                 </div>
               </div>
 
-              <div className="w-10 h-10 rounded-xl bg-[#101216] border border-white/[0.08] group-hover:border-[#00A651]/40 flex items-center justify-center shrink-0 transition-colors">
-                <ChevronRight className="w-5 h-5 text-[#71717A] group-hover:text-[#00A651] transition-colors" />
+              <div className="w-10 h-10 rounded-xl bg-[#050B24]/80 border border-white/[0.08] group-hover:border-[#FFE600]/40 flex items-center justify-center shrink-0 transition-all duration-200 group-hover:translate-x-0.5">
+                <ChevronRight className="w-5 h-5 text-[#94A3B8] group-hover:text-[#FFE600] transition-colors" />
               </div>
             </button>
           ))}

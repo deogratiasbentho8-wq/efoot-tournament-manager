@@ -23,7 +23,7 @@ export function Avatar({ name, src, size = 'md' }: AvatarProps) {
         alt={name}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={`${SIZE_CLASSES[size]} rounded-full object-cover bg-[#262626] shrink-0 border border-white/10`}
+        className={`${SIZE_CLASSES[size]} rounded-full object-cover bg-[#091540] shrink-0 border border-white/15`}
       />
     );
   }
@@ -31,7 +31,7 @@ export function Avatar({ name, src, size = 'md' }: AvatarProps) {
   return (
     <div
       aria-label={name}
-      className={`${SIZE_CLASSES[size]} rounded-full bg-[#2A2A2E] text-[#E4E4E7] font-display font-semibold flex items-center justify-center shrink-0 border border-white/10`}
+      className={`${SIZE_CLASSES[size]} rounded-full bg-[#0D1B4C] text-[#F8FAFC] font-display font-semibold flex items-center justify-center shrink-0 border border-white/15`}
     >
       {getInitials(name)}
     </div>

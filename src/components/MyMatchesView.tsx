@@ -1,5 +1,5 @@
-import { AlertTriangle, Calendar, CheckCircle2, Clock } from 'lucide-react';
-import { formatMatchStatus } from '../lib/formatters';
+import { AlertTriangle, Calendar, CheckCircle2, Clock, Hourglass } from 'lucide-react';
+import { formatMatchStatus, formatRemainingTime } from '../lib/formatters';
 import type { UserMatchItem } from '../lib/tournamentApi';
 import { Avatar } from './ui/Avatar';
 
@@ -20,16 +20,16 @@ export function MyMatchesView({
 }: MyMatchesViewProps) {
   if (!userId) {
     return (
-      <div className="bg-[#1E1E1E] rounded-2xl p-8 text-center border border-white/[0.06] animate-enter">
-        <Calendar className="w-10 h-10 text-[#00A651] mx-auto mb-3" />
+      <div className="hud-card rounded-2xl p-8 text-center animate-enter">
+        <Calendar className="w-10 h-10 text-[#FFE600] mx-auto mb-3" />
         <h1 className="text-xl font-bold text-white">Vos matchs eFootball</h1>
-        <p className="text-sm text-[#A1A1AA] mt-1 max-w-sm mx-auto">
-          Connectez-vous pour consulter vos rencontres à jouer et confirmer les scores saisis par vos adversaires.
+        <p className="text-sm text-[#B8C4E0] mt-1 max-w-sm mx-auto">
+          Connectez-vous pour consulter vos rencontres à jouer, gérer les dates limites et déclarer vos scores avec capture d’écran.
         </p>
         <button
           type="button"
           onClick={onGoToProfile}
-          className="mt-5 min-h-[48px] px-6 rounded-xl bg-[#00A651] hover:bg-[#009147] text-white text-sm font-semibold transition-colors"
+          className="mt-5 min-h-[48px] px-6 rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold transition-colors"
         >
           Se connecter
         </button>
@@ -37,30 +37,35 @@ export function MyMatchesView({
     );
   }
 
-  const actionable = items.filter((i) => i.match.status !== 'finished');
-  const completed = items.filter((i) => i.match.status === 'finished');
+  const actionable = items.filter(
+    (i) => i.match.status !== 'finished' && i.match.status !== 'cancelled'
+  );
+  const completed = items.filter(
+    (i) => i.match.status === 'finished' || i.match.status === 'cancelled'
+  );
 
   return (
     <div className="space-y-6 animate-enter">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Mes matchs</h1>
-        <p className="text-sm text-[#A1A1AA] mt-0.5">
-          {actionable.length} rencontre{actionable.length > 1 ? 's' : ''} en attente · {completed.length} terminée{completed.length > 1 ? 's' : ''}
+        <p className="text-sm text-[#B8C4E0] mt-0.5">
+          {actionable.length} rencontre{actionable.length > 1 ? 's' : ''} en attente ·{' '}
+          {completed.length} terminée{completed.length > 1 ? 's' : ''}
         </p>
       </div>
 
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-[#1E1E1E] animate-pulse" />
+            <div key={i} className="h-24 rounded-2xl hud-card animate-pulse" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-[#1E1E1E] rounded-2xl p-8 text-center border border-white/[0.06]">
-          <Calendar className="w-10 h-10 text-[#71717A] mx-auto mb-3" />
+        <div className="hud-card rounded-2xl p-8 text-center">
+          <Calendar className="w-10 h-10 text-[#94A3B8] mx-auto mb-3" />
           <h2 className="text-base font-bold text-white">Aucun match assigné</h2>
-          <p className="text-sm text-[#A1A1AA] mt-1 max-w-sm mx-auto">
-            Lorsque l’organisateur d’un tournoi associe votre compte à un joueur, vos matchs apparaîtront ici automatiquement.
+          <p className="text-sm text-[#B8C4E0] mt-1 max-w-sm mx-auto">
+            Inscrivez-vous à un tournoi ou attendez le lancement pour voir apparaître vos matchs ici.
           </p>
         </div>
       ) : (
@@ -70,26 +75,34 @@ export function MyMatchesView({
               <h2 className="text-sm font-semibold text-[#D4D4D8]">À jouer ou à valider</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {actionable.map((item) => {
-                  const needsMyConfirm =
+                  const needsMyDeclaration =
                     item.match.status === 'pending_confirmation' &&
                     item.match.submitted_by !== userId;
+                  const hasExtRequest =
+                    item.match.extension_status === 'pending' &&
+                    item.match.extension_requested_by !== userId;
+                  const hasCancelRequest =
+                    item.match.cancel_status === 'pending' &&
+                    item.match.cancel_requested_by !== userId;
+                  const deadlineInfo = formatRemainingTime(item.match.deadline_at);
+
                   return (
                     <button
                       key={item.match.id}
                       type="button"
                       onClick={() => onSelectMatch(item)}
-                      className="w-full text-left hud-card hover:border-[#00A651]/45 rounded-2xl p-4 transition-all min-h-[88px]"
+                      className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[96px] space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#A1A1AA] mb-3">
-                        <span className="truncate font-medium text-[#D4D4D8]">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#B8C4E0]">
+                        <span className="truncate font-medium text-[#E2E8F0]">
                           {item.tournament.name}
                         </span>
                         <span
                           className={`shrink-0 flex items-center gap-1 font-medium ${
                             item.match.status === 'disputed'
                               ? 'text-[#F87171]'
-                              : needsMyConfirm
-                              ? 'text-[#00A651]'
+                              : needsMyDeclaration || hasExtRequest || hasCancelRequest
+                              ? 'text-[#FFE600]'
                               : 'text-[#FBBF24]'
                           }`}
                         >
@@ -98,8 +111,12 @@ export function MyMatchesView({
                           ) : (
                             <Clock className="w-3.5 h-3.5" />
                           )}
-                          {needsMyConfirm
-                            ? 'Action requise : confirmer'
+                          {hasExtRequest
+                            ? 'Demande +48 h à traiter'
+                            : hasCancelRequest
+                            ? 'Annulation proposée'
+                            : needsMyDeclaration
+                            ? 'Déclarez votre score'
                             : formatMatchStatus(item.match.status)}
                         </span>
                       </div>
@@ -143,6 +160,21 @@ export function MyMatchesView({
                           />
                         </div>
                       </div>
+
+                      {item.match.deadline_at && (
+                        <div
+                          className={`flex items-center gap-1.5 text-[11px] ${
+                            deadlineInfo.expired
+                              ? 'text-[#FCA5A5]'
+                              : deadlineInfo.urgent
+                              ? 'text-[#FBBF24]'
+                              : 'text-[#A1A1AA]'
+                          }`}
+                        >
+                          <Hourglass className="w-3 h-3 shrink-0" />
+                          <span>{deadlineInfo.label}</span>
+                        </div>
+                      )}
                     </button>
                   );
                 })}
@@ -161,13 +193,23 @@ export function MyMatchesView({
                     key={item.match.id}
                     type="button"
                     onClick={() => onSelectMatch(item)}
-                    className="w-full text-left hud-card hover:border-[#00A651]/45 rounded-2xl p-4 transition-all min-h-[80px]"
+                    className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[80px]"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#A1A1AA] mb-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#B8C4E0] mb-2.5">
                       <span className="truncate">{item.tournament.name}</span>
-                      <span className="text-[#00A651] flex items-center gap-1 shrink-0">
+                      <span
+                        className={`flex items-center gap-1 shrink-0 ${
+                          item.match.status === 'cancelled'
+                            ? 'text-[#94A3B8]'
+                            : 'text-[#34D399]'
+                        }`}
+                      >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Terminé
+                        {item.match.status === 'cancelled'
+                          ? 'Annulé'
+                          : item.match.is_forfeit
+                          ? 'Forfait'
+                          : 'Terminé'}
                       </span>
                     </div>
 
@@ -176,10 +218,13 @@ export function MyMatchesView({
                         {item.player1?.pseudo ?? '—'}
                       </span>
                       <span className="hud-score-box px-3 py-1 rounded-xl font-mono-num font-bold text-white shrink-0">
-                        {item.match.score1} - {item.match.score2}
-                        {item.match.penalties1 !== null && item.match.penalties2 !== null
-                          ? ` (${item.match.penalties1}-${item.match.penalties2})`
-                          : ''}
+                        {item.match.status === 'cancelled'
+                          ? '—'
+                          : `${item.match.score1} - ${item.match.score2}${
+                              item.match.penalties1 !== null && item.match.penalties2 !== null
+                                ? ` (${item.match.penalties1}-${item.match.penalties2})`
+                                : ''
+                            }`}
                       </span>
                       <span className="font-semibold text-white truncate flex-1 text-right">
                         {item.player2?.pseudo ?? '—'}

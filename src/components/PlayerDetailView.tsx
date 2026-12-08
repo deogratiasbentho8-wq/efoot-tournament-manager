@@ -11,6 +11,7 @@ interface PlayerDetailViewProps {
   playersMap: Map<string, Player>;
   onBack: () => void;
   onSelectMatch: (match: Match) => void;
+  onOpenPublicProfile?: () => void;
 }
 
 export function PlayerDetailView({
@@ -20,6 +21,7 @@ export function PlayerDetailView({
   playersMap,
   onBack,
   onSelectMatch,
+  onOpenPublicProfile,
 }: PlayerDetailViewProps) {
   const playerMatches = matches.filter(
     (m) =>
@@ -87,34 +89,45 @@ export function PlayerDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs text-[#A1A1AA]">Forme :</span>
-          <FormPills form={form} />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-[#A1A1AA]">Forme :</span>
+            <FormPills form={form} />
+          </div>
+          {onOpenPublicProfile && (
+            <button
+              type="button"
+              onClick={onOpenPublicProfile}
+              className="min-h-[44px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-[#FFE600]/50 text-xs font-semibold text-[#FFE600] transition-colors"
+            >
+              Voir profil public
+            </button>
+          )}
         </div>
       </div>
 
       {/* Statistiques */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#A1A1AA]">Matchs joués</div>
+          <div className="text-xs text-[#B8C4E0]">Matchs joués</div>
           <div className="font-mono-num text-2xl font-bold text-white mt-1">{finished.length}</div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#A1A1AA]">Bilan (V / N / D)</div>
+          <div className="text-xs text-[#B8C4E0]">Bilan (V / N / D)</div>
           <div className="font-mono-num text-xl font-bold text-white mt-1">
-            <span className="text-[#00A651]">{wins}</span> / {draws} /{' '}
+            <span className="text-[#34D399]">{wins}</span> / {draws} /{' '}
             <span className="text-[#F87171]">{losses}</span>
           </div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#A1A1AA]">Buts (BP / BC / DB)</div>
+          <div className="text-xs text-[#B8C4E0]">Buts (BP / BC / DB)</div>
           <div className="font-mono-num text-xl font-bold text-white mt-1">
             {goalsFor} / {goalsAgainst} ({diff > 0 ? `+${diff}` : diff})
           </div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#A1A1AA]">Taux de victoire</div>
-          <div className="font-mono-num text-2xl font-bold text-[#00A651] mt-1">{winRate}%</div>
+          <div className="text-xs text-[#B8C4E0]">Taux de victoire</div>
+          <div className="font-mono-num text-2xl font-bold text-[#FFE600] mt-1">{winRate}%</div>
         </div>
       </div>
 
@@ -179,12 +192,12 @@ export function PlayerDetailView({
 
                     {outcome && (
                       <span
-                        className={`w-6 h-6 rounded-md font-mono-num text-[11px] font-bold flex items-center justify-center text-white ${
+                        className={`w-6 h-6 rounded-md font-mono-num text-[11px] font-bold flex items-center justify-center ${
                           outcome === 'V'
-                            ? 'bg-[#00A651]'
+                            ? 'bg-[#34D399] text-[#050B24]'
                             : outcome === 'D'
-                            ? 'bg-[#DC2626]'
-                            : 'bg-[#52525B]'
+                            ? 'bg-[#DC2626] text-white'
+                            : 'bg-white/20 text-white'
                         }`}
                       >
                         {outcome}
