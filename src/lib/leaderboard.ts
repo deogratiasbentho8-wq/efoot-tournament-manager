@@ -1,7 +1,21 @@
 import { getDictionary } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/types';
 import { formatMatchRoundLabel } from './formatters';
-import type { FormResult, Match, Player, Profile, Tournament } from '../types/database';
+import {
+  computeGroupRankings,
+  computeSeasonPlayerStandings,
+  resolveSeasonPalmares,
+} from './seasonStats';
+import type {
+  FormResult,
+  Match,
+  Player,
+  Profile,
+  Season,
+  SeasonMatch,
+  SeasonPlayer,
+  Tournament,
+} from '../types/database';
 
 export const PODIUM_POINTS = {
   FIRST: 50,
@@ -14,6 +28,8 @@ export interface PlayerTournamentHistoryItem {
   player: Player;
   placement: 1 | 2 | 3 | null;
   pointsEarned: number;
+  isOfficial: boolean;
+  isSeason?: boolean;
   matchesPlayed: number;
   wins: number;
   draws: number;
@@ -23,6 +39,7 @@ export interface PlayerTournamentHistoryItem {
 export interface PlayerMatchHistoryItem {
   match: Match;
   tournament: Tournament;
+  isSeason?: boolean;
   playerTeam: string;
   opponentPseudo: string;
   opponentTeam: string;
@@ -250,10 +267,21 @@ export function computeGlobalLeaderboard(
     tournaments: Tournament[];
     players: Player[];
     matches: Match[];
+    seasons?: Season[];
+    seasonPlayers?: SeasonPlayer[];
+    seasonMatches?: SeasonMatch[];
   },
   lang: Language = 'fr'
 ): GlobalPlayerStats[] {
-  const { profiles, tournaments, players, matches } = input;
+  const {
+    profiles,
+    tournaments,
+    players,
+    matches,
+    seasons = [],
+    seasonPlayers = [],
+    seasonMatches = [],
+  } = input;
   const dict = getDictionary(lang);
 
   const profilesById = new Map<string, Profile>();
@@ -279,9 +307,65 @@ export function computeGlobalLeaderboard(
 
   const podiumsByTournament = new Map<string, Map<string, 1 | 2 | 3>>();
   tournaments.forEach((t) => {
-    if (t.status === 'finished') {
+    if (t.status === 'finished' && Boolean(t.is_official)) {
       podiumsByTournament.set(t.id, computeTournamentPodium(t, players, matches));
     }
+  });
+
+  // Saison 1 officielle : préparation des classements & podiums
+  const officialSeasons = seasons.filter((s) => s.season_number === 1 || s.slug === 'saison-1');
+  const seasonPlayersById = new Map<string, SeasonPlayer>();
+  seasonPlayers.forEach((sp) => seasonPlayersById.set(sp.id, sp));
+
+  const seasonMetaById = new Map<
+    string,
+    {
+      season: Season;
+      syntheticTournament: Tournament;
+      podium: Map<string, 1 | 2 | 3>;
+      matches: SeasonMatch[];
+    }
+  >();
+
+  officialSeasons.forEach((season) => {
+    const sPlayers = seasonPlayers.filter(
+      (sp) => sp.season_id === season.id && sp.registration_status === 'approved'
+    );
+    const sMatches = seasonMatches.filter((sm) => sm.season_id === season.id);
+    const podium = new Map<string, 1 | 2 | 3>();
+
+    if (season.status === 'finished') {
+      const sStandings = computeSeasonPlayerStandings(sPlayers, sMatches);
+      const cityRankings = computeGroupRankings(sStandings, 'city');
+      const uniRankings = computeGroupRankings(sStandings, 'university');
+      const palmares = resolveSeasonPalmares(season, sStandings, cityRankings, uniRankings);
+      if (palmares.champion) podium.set(palmares.champion.player.id, 1);
+      if (palmares.runnerUp) podium.set(palmares.runnerUp.player.id, 2);
+      if (palmares.third) podium.set(palmares.third.player.id, 3);
+    }
+
+    const syntheticTournament: Tournament = {
+      id: `season-${season.id}`,
+      name: season.title || dict.season.title,
+      format: 'league',
+      status:
+        season.status === 'finished'
+          ? 'finished'
+          : season.status === 'ongoing'
+          ? 'ongoing'
+          : 'draft',
+      max_players: season.max_players,
+      created_by: season.created_by ?? '',
+      created_at: season.started_at || season.created_at || new Date().toISOString(),
+      is_official: true,
+    };
+
+    seasonMetaById.set(season.id, {
+      season,
+      syntheticTournament,
+      podium,
+      matches: sMatches,
+    });
   });
 
   // Compter les parrainages par userId
@@ -379,8 +463,129 @@ export function computeGlobalLeaderboard(
       totalDraws += tDraws;
       totalLosses += tLosses;
 
+      const isOfficialTournament = Boolean(tournament.is_official);
       const podium = podiumsByTournament.get(tournament.id);
-      const placement = podium?.get(playerRow.id) ?? null;
+      const placement = isOfficialTournament ? (podium?.get(playerRow.id) ?? null) : null;
+      let pointsEarned = 0;
+      if (isOfficialTournament) {
+        if (placement === 1) {
+          titles++;
+          pointsEarned = PODIUM_POINTS.FIRST;
+        } else if (placement === 2) {
+          runnerUps++;
+          pointsEarned = PODIUM_POINTS.SECOND;
+        } else if (placement === 3) {
+          thirds++;
+          pointsEarned = PODIUM_POINTS.THIRD;
+        }
+        points += pointsEarned;
+      }
+
+      history.push({
+        tournament,
+        player: playerRow,
+        placement,
+        pointsEarned,
+        isOfficial: isOfficialTournament,
+        matchesPlayed: tPlayed,
+        wins: tWins,
+        draws: tDraws,
+        losses: tLosses,
+      });
+    });
+
+    // Inclure la Saison 1 officielle (points & palmarès)
+    const userSeasonRows = seasonPlayers.filter(
+      (sp) =>
+        sp.user_id === profile.id &&
+        sp.registration_status === 'approved' &&
+        seasonMetaById.has(sp.season_id)
+    );
+
+    userSeasonRows.forEach((spRow) => {
+      const meta = seasonMetaById.get(spRow.season_id);
+      if (!meta) return;
+      const { syntheticTournament, podium, matches: sMatches } = meta;
+
+      let sPlayed = 0;
+      let sWins = 0;
+      let sDraws = 0;
+      let sLosses = 0;
+
+      sMatches.forEach((sm) => {
+        if (sm.status !== 'finished' || sm.score1 === null || sm.score2 === null) return;
+        const isP1 = sm.player1_id === spRow.id;
+        const isP2 = sm.player2_id === spRow.id;
+        if (!isP1 && !isP2) return;
+
+        const gf = isP1 ? sm.score1 : sm.score2;
+        const ga = isP1 ? sm.score2 : sm.score1;
+        const outcome: FormResult = gf > ga ? 'V' : gf < ga ? 'D' : 'N';
+
+        sPlayed++;
+        goalsFor += gf;
+        goalsAgainst += ga;
+        if (outcome === 'V') sWins++;
+        else if (outcome === 'D') sLosses++;
+        else sDraws++;
+
+        const oppSeasonPlayer = seasonPlayersById.get(isP1 ? sm.player2_id : sm.player1_id);
+        const oppProfile = oppSeasonPlayer?.user_id
+          ? profilesById.get(oppSeasonPlayer.user_id)
+          : undefined;
+        const playedAt =
+          sm.admin_decided_at || sm.updated_at || sm.created_at || syntheticTournament.created_at;
+
+        const adaptedMatch: Match = {
+          id: `season-${sm.id}`,
+          tournament_id: syntheticTournament.id,
+          round: sm.round,
+          group_label: null,
+          match_order: sm.match_order,
+          player1_id: sm.player1_id,
+          player2_id: sm.player2_id,
+          score1: sm.score1,
+          score2: sm.score2,
+          penalties1: null,
+          penalties2: null,
+          status: sm.status,
+          next_match_id: null,
+          next_slot: null,
+          proof_image_url: null,
+          submitted_by: sm.submitted_by ?? null,
+          confirmed_by: sm.confirmed_by ?? null,
+          admin_decided_at: sm.admin_decided_at ?? null,
+          created_at: sm.created_at,
+          updated_at: sm.updated_at,
+        };
+
+        matchHistory.push({
+          match: adaptedMatch,
+          tournament: syntheticTournament,
+          isSeason: true,
+          playerTeam: spRow.team_name,
+          opponentPseudo:
+            oppProfile?.pseudo ?? oppSeasonPlayer?.pseudo ?? dict.players.opponentFallback,
+          opponentTeam: oppSeasonPlayer?.team_name ?? '—',
+          opponentAvatarUrl: oppProfile?.avatar_url ?? null,
+          opponentUserId: oppSeasonPlayer?.user_id ?? null,
+          goalsFor: gf,
+          goalsAgainst: ga,
+          penaltiesFor: null,
+          penaltiesAgainst: null,
+          outcome,
+          roundLabel: formatMatchRoundLabel('league', sm.round, null, 1, lang),
+          playedAt,
+          isForfeit: false,
+        });
+      });
+
+      totalMatches += sPlayed;
+      totalWins += sWins;
+      totalDraws += sDraws;
+      totalLosses += sLosses;
+
+      const placement = podium.get(spRow.id) ?? null;
       let pointsEarned = 0;
       if (placement === 1) {
         titles++;
@@ -394,15 +599,28 @@ export function computeGlobalLeaderboard(
       }
       points += pointsEarned;
 
+      const adaptedPlayer: Player = {
+        id: spRow.id,
+        tournament_id: syntheticTournament.id,
+        user_id: spRow.user_id,
+        pseudo: spRow.pseudo,
+        team_name: spRow.team_name,
+        photo_url: null,
+        registration_status: spRow.registration_status,
+        created_at: spRow.created_at,
+      };
+
       history.push({
-        tournament,
-        player: playerRow,
+        tournament: syntheticTournament,
+        player: adaptedPlayer,
         placement,
         pointsEarned,
-        matchesPlayed: tPlayed,
-        wins: tWins,
-        draws: tDraws,
-        losses: tLosses,
+        isOfficial: true,
+        isSeason: true,
+        matchesPlayed: sPlayed,
+        wins: sWins,
+        draws: sDraws,
+        losses: sLosses,
       });
     });
 

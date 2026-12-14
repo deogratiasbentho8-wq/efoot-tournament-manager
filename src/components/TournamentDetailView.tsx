@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  Award,
   Calendar,
   CalendarClock,
   Check,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
-import { hasTournamentAdminAccess } from '../lib/admin';
+import { hasTournamentAdminAccess, isSuperAdminEmail } from '../lib/admin';
 import {
   formatMatchRoundLabel,
   formatRegistrationMode,
@@ -34,6 +35,7 @@ import {
   registerForTournament,
   removePlayerFromTournament,
   setRoundDeadline,
+  setTournamentOfficialStatus,
   updateTournamentInfo,
   type TournamentBundle,
 } from '../lib/tournamentApi';
@@ -88,6 +90,7 @@ export function TournamentDetailView({
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [togglingOfficial, setTogglingOfficial] = useState(false);
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -187,6 +190,20 @@ export function TournamentDetailView({
       setError(translateErrorMessage(err, t, t.errors.tournamentClose));
     } finally {
       setFinishing(false);
+    }
+  };
+
+  const handleToggleOfficial = async () => {
+    if (!bundle) return;
+    setTogglingOfficial(true);
+    setError(null);
+    try {
+      await setTournamentOfficialStatus(bundle.tournament.id, !Boolean(bundle.tournament.is_official));
+      await handleRefresh();
+    } catch (err) {
+      setError(translateErrorMessage(err, t, t.errors.actionFailed));
+    } finally {
+      setTogglingOfficial(false);
     }
   };
 
@@ -353,6 +370,7 @@ export function TournamentDetailView({
 
   const { tournament, players, matches, standings } = bundle;
   const isAdmin = hasTournamentAdminAccess(user, tournament.created_by);
+  const isSuperAdmin = isSuperAdminEmail(user?.email);
 
   const selectedMatch = selectedMatchId
     ? matches.find((m) => m.id === selectedMatchId) ?? null
@@ -509,6 +527,21 @@ export function TournamentDetailView({
               </span>
               <span aria-hidden="true" className="text-[#94A3B8]">·</span>
               <span className="text-[#CBD5E1]">{formatTournamentType(tournament.format, lang)}</span>
+              <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wider ${
+                  tournament.is_official
+                    ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600]'
+                    : 'bg-white/5 border-white/10 text-[#94A3B8]'
+                }`}
+              >
+                <Award className="w-3 h-3" />
+                <span>
+                  {tournament.is_official
+                    ? t.tournaments.officialPointsActive
+                    : t.tournaments.unofficialNoPoints}
+                </span>
+              </span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-wide uppercase">
@@ -517,6 +550,25 @@ export function TournamentDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isSuperAdmin && (
+              <button
+                type="button"
+                disabled={togglingOfficial}
+                onClick={handleToggleOfficial}
+                className={`min-h-[48px] px-3.5 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50 ${
+                  tournament.is_official
+                    ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600] hover:bg-[#FFE600]/25'
+                    : 'bg-[#050B24]/80 hover:bg-[#0D1B4C] border-white/10 text-[#E2E8F0]'
+                }`}
+              >
+                <Award className="w-4 h-4" />
+                <span>
+                  {tournament.is_official
+                    ? t.tournaments.unmarkOfficialBtn
+                    : t.tournaments.markOfficialBtn}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleCopyLink(shareUrl)}

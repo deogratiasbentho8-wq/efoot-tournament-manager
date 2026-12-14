@@ -9,6 +9,9 @@ import type {
   Profile,
   RegistrationMode,
   RegistrationStatus,
+  Season,
+  SeasonMatch,
+  SeasonPlayer,
   StandingRow,
   Tournament,
   TournamentFormat,
@@ -157,21 +160,43 @@ export async function createTournament(input: {
   start_date?: string | null;
   reward_text?: string | null;
   rules_text?: string | null;
+  is_official?: boolean;
 }): Promise<Tournament> {
+  const client = requireClient();
+  const payload: Record<string, unknown> = {
+    name: input.name.trim(),
+    format: input.format,
+    max_players: input.max_players,
+    created_by: input.created_by,
+    status: 'draft',
+    registration_mode: input.registration_mode ?? 'automatic',
+    start_date: input.start_date ?? null,
+    reward_text: input.reward_text ?? null,
+    rules_text: input.rules_text ?? null,
+  };
+  if (input.is_official === true) {
+    payload.is_official = true;
+  }
+
+  const { data, error } = await client
+    .from('tournaments')
+    .insert(payload)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Tournament;
+}
+
+export async function setTournamentOfficialStatus(
+  tournamentId: string,
+  isOfficial: boolean
+): Promise<Tournament> {
   const client = requireClient();
   const { data, error } = await client
     .from('tournaments')
-    .insert({
-      name: input.name.trim(),
-      format: input.format,
-      max_players: input.max_players,
-      created_by: input.created_by,
-      status: 'draft',
-      registration_mode: input.registration_mode ?? 'automatic',
-      start_date: input.start_date ?? null,
-      reward_text: input.reward_text ?? null,
-      rules_text: input.rules_text ?? null,
-    })
+    .update({ is_official: isOfficial })
+    .eq('id', tournamentId)
     .select()
     .single();
 
@@ -875,16 +900,31 @@ export interface AdminDashboardData {
   players: Player[];
   matches: Match[];
   profiles: Profile[];
+  seasons?: Season[];
+  seasonPlayers?: SeasonPlayer[];
+  seasonMatches?: SeasonMatch[];
+}
+
+function isMissingRelationError(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  return err.code === '42P01' || err.code === 'PGRST205';
 }
 
 export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
   const client = requireClient();
 
-  const [tRes, pRes, mRes, profRes] = await Promise.all([
+  const [tRes, pRes, mRes, profRes, sRes, spRes, smRes] = await Promise.all([
     client.from('tournaments').select('*').order('created_at', { ascending: false }),
     client.from('players').select('*').order('created_at', { ascending: false }),
     client.from('matches').select('*').order('updated_at', { ascending: false }),
     client.from('profiles').select('*').order('pseudo', { ascending: true }),
+    client.from('seasons').select('*').order('season_number', { ascending: true }),
+    client.from('season_players').select('*').order('created_at', { ascending: true }),
+    client
+      .from('season_matches')
+      .select('*')
+      .order('round', { ascending: true })
+      .order('match_order', { ascending: true }),
   ]);
 
   if (tRes.error) throw tRes.error;
@@ -892,11 +932,20 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
   if (mRes.error) throw mRes.error;
   if (profRes.error) throw profRes.error;
 
+  const seasons = sRes.error && isMissingRelationError(sRes.error) ? [] : ((sRes.data ?? []) as Season[]);
+  const seasonPlayers =
+    spRes.error && isMissingRelationError(spRes.error) ? [] : ((spRes.data ?? []) as SeasonPlayer[]);
+  const seasonMatches =
+    smRes.error && isMissingRelationError(smRes.error) ? [] : ((smRes.data ?? []) as SeasonMatch[]);
+
   return {
     tournaments: (tRes.data ?? []) as Tournament[],
     players: (pRes.data ?? []) as Player[],
     matches: (mRes.data ?? []) as Match[],
     profiles: (profRes.data ?? []) as Profile[],
+    seasons,
+    seasonPlayers,
+    seasonMatches,
   };
 }
 

@@ -180,6 +180,7 @@ export interface TranslationDictionary {
     seasonRegisterFieldsRequired: string;
     seasonMinPlayersLaunch: string;
     seasonMaxPlayersExceeded: string;
+    superAdminOnlyOfficial: string;
   };
   setup: {
     title: string;
@@ -282,6 +283,12 @@ export interface TranslationDictionary {
     leagueBracketNotice: string;
     draftStandingsNotice: string;
     knockoutStandingsNotice: string;
+    officialBadge: string;
+    unofficialBadge: string;
+    officialPointsActive: string;
+    unofficialNoPoints: string;
+    markOfficialBtn: string;
+    unmarkOfficialBtn: string;
   };
   draftLobby: {
     pendingRequests: string;
@@ -319,6 +326,8 @@ export interface TranslationDictionary {
     rewardPlaceholder: string;
     rulesLabel: string;
     rulesPlaceholder: string;
+    officialToggleLabel: string;
+    officialToggleDesc: string;
   };
   matches: {
     noneGenerated: string;
@@ -453,6 +462,8 @@ export interface TranslationDictionary {
     formColon: string;
     noMatchesForPlayer: string;
     toPlay: string;
+    officialOnlyHint: string;
+    unofficialZeroPts: string;
   };
   profile: {
     loginTitle: string;
@@ -545,6 +556,8 @@ export interface TranslationDictionary {
     banReasonPlaceholder: string;
     confirmBan: string;
     signupLoginFailedHint: string;
+    markOfficial: string;
+    unmarkOfficial: string;
   };
   shareCard: {
     title: string;
@@ -571,6 +584,7 @@ export interface TranslationDictionary {
     syncNow: string;
     syncing: string;
     syncSuccess: string;
+    syncPartialWarning: string;
     addManualBtn: string;
     manualTitle: string;
     titleFrLabel: string;
@@ -668,5 +682,8 @@ export interface TranslationDictionary {
     filterDisputedOnly: string;
     adminAddPlayerTitle: string;
     setupMissingNotice: string;
+    waitingOpponentLabel: string;
+    proof1Label: string;
+    proof2Label: string;
   };
 }

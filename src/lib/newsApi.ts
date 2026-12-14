@@ -46,6 +46,7 @@ export async function fetchEfootballNews(limit = 40): Promise<EfootballNewsItem[
 export async function triggerServerNewsSync(): Promise<{
   added: number;
   skipped: number;
+  failed: number;
 }> {
   const client = requireSupabase();
   const { data: sessionData } = await client.auth.getSession();
@@ -65,6 +66,7 @@ export async function triggerServerNewsSync(): Promise<{
   const body = (await res.json().catch(() => ({}))) as {
     added?: number;
     skipped?: number;
+    failed?: number;
     error?: string;
   };
 
@@ -75,6 +77,7 @@ export async function triggerServerNewsSync(): Promise<{
   return {
     added: Number(body.added ?? 0),
     skipped: Number(body.skipped ?? 0),
+    failed: Number(body.failed ?? 0),
   };
 }
 

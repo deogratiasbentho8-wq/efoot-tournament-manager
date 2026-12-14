@@ -40,6 +40,7 @@ export interface Tournament {
   rules_text?: string | null;
   reward_text?: string | null;
   registration_mode?: RegistrationMode;
+  is_official?: boolean;
 }
 
 export interface TournamentRoundDeadline {

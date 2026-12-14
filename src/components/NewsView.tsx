@@ -63,7 +63,16 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
     try {
       const result = await triggerServerNewsSync();
       await onRefreshNews();
-      setFeedback(interpolate(t.news.syncSuccess, { added: result.added }));
+      if (result.failed > 0) {
+        setFeedback(
+          interpolate(t.news.syncPartialWarning, {
+            added: result.added,
+            failed: result.failed,
+          })
+        );
+      } else {
+        setFeedback(interpolate(t.news.syncSuccess, { added: result.added }));
+      }
     } catch (err) {
       setError(translateErrorMessage(err, t, t.errors.newsSyncFailed));
     } finally {

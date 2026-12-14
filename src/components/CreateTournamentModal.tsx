@@ -7,6 +7,7 @@ import type { RegistrationMode, Tournament, TournamentFormat } from '../types/da
 interface CreateTournamentModalProps {
   open: boolean;
   userId: string;
+  isSuperAdmin?: boolean;
   onClose: () => void;
   onCreated: (tournament: Tournament) => void;
 }
@@ -16,6 +17,7 @@ const PLAYER_PRESETS = [4, 8, 12, 16, 24, 32];
 export function CreateTournamentModal({
   open,
   userId,
+  isSuperAdmin = false,
   onClose,
   onCreated,
 }: CreateTournamentModalProps) {
@@ -27,6 +29,7 @@ export function CreateTournamentModal({
   const [startDate, setStartDate] = useState('');
   const [rewardText, setRewardText] = useState('');
   const [rulesText, setRulesText] = useState('');
+  const [isOfficial, setIsOfficial] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +83,7 @@ export function CreateTournamentModal({
         start_date: startDate ? new Date(startDate).toISOString() : null,
         reward_text: rewardText.trim() || null,
         rules_text: rulesText.trim() || null,
+        is_official: isSuperAdmin ? isOfficial : false,
       });
       setName('');
       setFormat('league');
@@ -88,6 +92,7 @@ export function CreateTournamentModal({
       setStartDate('');
       setRewardText('');
       setRulesText('');
+      setIsOfficial(false);
       onCreated(created);
     } catch (err) {
       setError(translateErrorMessage(err, t, t.errors.createTournamentFailed));
@@ -277,6 +282,25 @@ export function CreateTournamentModal({
               className="w-full p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
           </div>
+
+          {isSuperAdmin && (
+            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#050B24]/85 border border-[#FFE600]/30 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isOfficial}
+                onChange={(e) => setIsOfficial(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#FFE600] rounded"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-[#FFE600]">
+                  {t.createTournament.officialToggleLabel}
+                </span>
+                <span className="block text-xs text-[#B8C4E0] mt-0.5">
+                  {t.createTournament.officialToggleDesc}
+                </span>
+              </span>
+            </label>
+          )}
 
           <div className="pt-2 flex gap-3">
             <button

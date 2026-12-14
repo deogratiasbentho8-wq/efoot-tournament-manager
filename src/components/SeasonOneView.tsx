@@ -4,10 +4,12 @@ import {
   Award,
   Building2,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
   Crown,
+  ExternalLink,
   Gavel,
   MapPin,
   Medal,
@@ -24,6 +26,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { formatFormLetter, formatMatchStatus } from '../lib/formatters';
+import { sanitizeExternalHttpUrl } from '../lib/newsApi';
 import {
   adminResolveSeasonMatch,
   fetchSeasonOneBundle,
@@ -83,6 +86,8 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
   const [activeMatch, setActiveMatch] = useState<SeasonMatch | null>(null);
   const [score1Input, setScore1Input] = useState(0);
   const [score2Input, setScore2Input] = useState(0);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeMode, setDisputeMode] = useState(false);
@@ -297,27 +302,37 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
     setActiveMatch(m);
     setScore1Input(m.score1 ?? 0);
     setScore2Input(m.score2 ?? 0);
+    setProofFile(null);
+    setModalError(null);
     setAdminNote(m.admin_resolution_note ?? '');
     setDisputeReason('');
     setDisputeMode(openAsDispute);
   };
 
+  const modalP1 = activeMatch ? playersMap.get(activeMatch.player1_id) : undefined;
+  const modalP2 = activeMatch ? playersMap.get(activeMatch.player2_id) : undefined;
+  const modalIsP1 = Boolean(user && modalP1?.user_id === user.id);
+  const modalIsP2 = Boolean(user && modalP2?.user_id === user.id);
+  const modalIsAdminResolution = Boolean(
+    isSuperAdmin &&
+      activeMatch &&
+      ((!modalIsP1 && !modalIsP2) ||
+        activeMatch.status === 'disputed' ||
+        activeMatch.status === 'finished')
+  );
+
   const handleMatchSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeMatch || !user) return;
     setMatchBusy(true);
+    setModalError(null);
     setError(null);
     setFeedback(null);
 
     try {
-      const p1 = playersMap.get(activeMatch.player1_id);
-      const p2 = playersMap.get(activeMatch.player2_id);
-      const isP1 = p1?.user_id === user.id;
-      const isP2 = p2?.user_id === user.id;
-
       if (disputeMode) {
         if (!disputeReason.trim()) {
-          setError(t.errors.appealReasonRequired);
+          setModalError(t.errors.appealReasonRequired);
           setMatchBusy(false);
           return;
         }
@@ -327,7 +342,7 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
           reason: disputeReason,
         });
         setFeedback(t.matchDetail.disputeOpenedMsg);
-      } else if (isSuperAdmin && (!isP1 && !isP2 || activeMatch.status === 'disputed' || activeMatch.status === 'finished')) {
+      } else if (modalIsAdminResolution) {
         await adminResolveSeasonMatch({
           matchId: activeMatch.id,
           score1: score1Input,
@@ -336,12 +351,23 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
           adminUserId: user.id,
         });
         setFeedback(t.season.disputeResolvedMsg);
-      } else if (isP1 || isP2) {
+      } else if (modalIsP1 || modalIsP2) {
+        if (score1Input < 0 || score2Input < 0) {
+          setModalError(t.errors.negativeScores);
+          setMatchBusy(false);
+          return;
+        }
+        if (!proofFile) {
+          setModalError(t.errors.screenshotRequired);
+          setMatchBusy(false);
+          return;
+        }
         const res = await submitSeasonPlayerScore({
           match: activeMatch,
-          slot: isP1 ? 'p1' : 'p2',
+          slot: modalIsP1 ? 'p1' : 'p2',
           score1: score1Input,
           score2: score2Input,
+          proofFile,
           userId: user.id,
         });
         setFeedback(
@@ -354,9 +380,10 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
       }
 
       setActiveMatch(null);
+      setProofFile(null);
       await loadSeason();
     } catch (err) {
-      setError(translateErrorMessage(err, t, t.errors.saveScoreFailed));
+      setModalError(translateErrorMessage(err, t, t.errors.saveScoreFailed));
     } finally {
       setMatchBusy(false);
     }
@@ -872,9 +899,14 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                       {roundsMap.get(roundNum)!.map((m) => {
                         const p1 = playersMap.get(m.player1_id);
                         const p2 = playersMap.get(m.player2_id);
-                        const isParticipant =
-                          Boolean(user) &&
-                          (p1?.user_id === user?.id || p2?.user_id === user?.id);
+                        const isP1 = Boolean(user && p1?.user_id === user.id);
+                        const isP2 = Boolean(user && p2?.user_id === user.id);
+                        const isParticipant = isP1 || isP2;
+                        const mySubmitted = Boolean(
+                          (isP1 && m.p1_submitted_at) || (isP2 && m.p2_submitted_at)
+                        );
+                        const safeP1Proof = sanitizeExternalHttpUrl(m.p1_proof_url);
+                        const safeP2Proof = sanitizeExternalHttpUrl(m.p2_proof_url);
 
                         return (
                           <div
@@ -926,6 +958,35 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                               </div>
                             </div>
 
+                            {(safeP1Proof || safeP2Proof) && (
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#B8C4E0]">
+                                {safeP1Proof && (
+                                  <a
+                                    href={safeP1Proof}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#FFE600] hover:underline"
+                                  >
+                                    <Camera className="w-3 h-3" />
+                                    <span>{t.season.proof1Label}</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                                {safeP2Proof && (
+                                  <a
+                                    href={safeP2Proof}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#FFE600] hover:underline"
+                                  >
+                                    <Camera className="w-3 h-3" />
+                                    <span>{t.season.proof2Label}</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                            )}
+
                             {m.dispute_reason && m.status === 'disputed' && (
                               <div className="text-xs text-[#FCA5A5] bg-[#EF4444]/10 rounded-lg px-3 py-2">
                                 {m.dispute_reason}
@@ -939,9 +1000,10 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                             )}
 
                             {(isSuperAdmin || (isParticipant && m.status !== 'finished')) && (
-                              <div className="flex flex-wrap gap-2 pt-1">
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
                                 {(isSuperAdmin ||
                                   (isParticipant &&
+                                    !mySubmitted &&
                                     (m.status === 'scheduled' ||
                                       m.status === 'pending_confirmation'))) && (
                                   <button
@@ -949,15 +1011,28 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                                     onClick={() => openMatchModal(m, false)}
                                     className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                                   >
-                                    {isSuperAdmin ? (
+                                    {isSuperAdmin &&
+                                    ((!isP1 && !isP2) ||
+                                      m.status === 'disputed' ||
+                                      m.status === 'finished' ||
+                                      mySubmitted) ? (
                                       <>
                                         <Gavel className="w-3.5 h-3.5 text-[#FFE600]" />
                                         <span>{t.season.resolveDisputeTitle}</span>
                                       </>
                                     ) : (
-                                      <span>{t.matchDetail.declareMyScore}</span>
+                                      <>
+                                        <Camera className="w-3.5 h-3.5 text-[#FFE600]" />
+                                        <span>{t.matchDetail.declareWithProof}</span>
+                                      </>
                                     )}
                                   </button>
+                                )}
+
+                                {isParticipant && mySubmitted && m.status === 'pending_confirmation' && (
+                                  <span className="text-xs text-[#FFE600] font-medium">
+                                    {t.season.waitingOpponentLabel}
+                                  </span>
                                 )}
 
                                 {isParticipant &&
@@ -1231,19 +1306,29 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
               <h3 className="text-base font-bold text-white">
                 {disputeMode
                   ? t.season.openDisputeBtn
-                  : isSuperAdmin
+                  : modalIsAdminResolution
                   ? t.season.resolveDisputeTitle
-                  : t.matchDetail.declareMyScore}
+                  : t.matchDetail.declareScorePrompt}
               </h3>
               <button
                 type="button"
-                onClick={() => setActiveMatch(null)}
+                onClick={() => {
+                  setActiveMatch(null);
+                  setProofFile(null);
+                  setModalError(null);
+                }}
                 aria-label={t.common.close}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#B8C4E0] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-xs sm:text-sm text-[#FCA5A5]">
+                {modalError}
+              </div>
+            )}
 
             <div className="text-xs text-[#CBD5E1] text-center">
               {playersMap.get(activeMatch.player1_id)?.pseudo} {t.common.vs}{' '}
@@ -1297,7 +1382,30 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                   </div>
                 </div>
 
-                {isSuperAdmin && (
+                {!modalIsAdminResolution && (
+                  <div>
+                    <label
+                      htmlFor="season-proof-input"
+                      className="flex items-center gap-2 text-xs font-medium text-[#FFE600] mb-1.5"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>{t.matchDetail.screenshotRequiredLabel}</span>
+                    </label>
+                    <input
+                      id="season-proof-input"
+                      type="file"
+                      required
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        setProofFile(e.target.files?.[0] ?? null);
+                        setModalError(null);
+                      }}
+                      className="w-full text-xs text-[#CBD5E1] file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FFE600] file:text-[#050B24] hover:file:brightness-105 cursor-pointer bg-[#050B24]/85 border border-white/10 rounded-xl p-2"
+                    />
+                  </div>
+                )}
+
+                {modalIsAdminResolution && (
                   <div>
                     <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
                       {t.season.adminNoteLabel}
@@ -1323,9 +1431,9 @@ export function SeasonOneView({ onRequireAuth }: SeasonOneViewProps) {
                 ? t.common.saving
                 : disputeMode
                 ? t.season.submitDisputeBtn
-                : isSuperAdmin
+                : modalIsAdminResolution
                 ? t.season.resolveDisputeBtn
-                : t.matchDetail.declareMyScore}
+                : t.matchDetail.declareWithProof}
             </button>
           </form>
         </div>

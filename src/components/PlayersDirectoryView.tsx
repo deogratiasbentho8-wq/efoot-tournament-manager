@@ -50,6 +50,7 @@ export function PlayersDirectoryView({
             third: PODIUM_POINTS.THIRD,
           })}
         </p>
+        <p className="text-xs text-[#FFE600]/90 mt-1">{t.players.officialOnlyHint}</p>
       </div>
 
       <div className="relative">

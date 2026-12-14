@@ -54,6 +54,13 @@ export function translateErrorMessage(
   if (raw.includes('idx_players_tournament_user_unique'))
     return t.errors.alreadyRegisteredInTournament;
   if (raw.includes('complet')) return t.errors.tournamentFull;
+  if (raw.includes('La saison est complète')) return t.errors.seasonMaxPlayersExceeded;
+  if (raw.includes('Score valide et capture de preuve obligatoires')) {
+    return t.errors.screenshotRequired;
+  }
+  if (raw.includes('Seul le super administrateur peut')) {
+    return t.errors.superAdminOnlyOfficial;
+  }
   return raw;
 }
 

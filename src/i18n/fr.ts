@@ -185,6 +185,8 @@ export const fr: TranslationDictionary = {
       'Renseignez votre pseudo, votre équipe, votre ville et votre université.',
     seasonMinPlayersLaunch: 'Il faut entre 16 et 32 joueurs validés pour lancer la Saison 1.',
     seasonMaxPlayersExceeded: 'La Saison 1 est limitée à 32 joueurs maximum.',
+    superAdminOnlyOfficial:
+      'Seul le super administrateur peut attribuer ou retirer le statut officiel d’un tournoi.',
   },
   setup: {
     title: 'Connexion Supabase requise',
@@ -293,6 +295,12 @@ export const fr: TranslationDictionary = {
     draftStandingsNotice: 'Le classement sera initialisé au lancement du tournoi.',
     knockoutStandingsNotice:
       'Ce tournoi se joue en élimination directe : consultez l’onglet Bracket.',
+    officialBadge: 'Officiel',
+    unofficialBadge: 'Amical',
+    officialPointsActive: 'Tournoi officiel · Compte pour le classement général',
+    unofficialNoPoints: 'Tournoi amical · Sans points au classement général',
+    markOfficialBtn: 'Marquer officiel',
+    unmarkOfficialBtn: 'Retirer statut officiel',
   },
   draftLobby: {
     pendingRequests: 'Demandes en attente ({count})',
@@ -331,6 +339,9 @@ export const fr: TranslationDictionary = {
     rulesLabel: 'Règlement et informations (optionnel)',
     rulesPlaceholder:
       "Durée des matchs (6 min), forme aléatoire, capture d'écran obligatoire...",
+    officialToggleLabel: 'Tournoi officiel (points au classement général)',
+    officialToggleDesc:
+      'Réservé au super admin : attribue 50 / 30 / 15 pts au podium dans le classement général.',
   },
   matches: {
     noneGenerated: 'Aucun match généré pour le moment.',
@@ -477,6 +488,9 @@ export const fr: TranslationDictionary = {
     formColon: 'Forme :',
     noMatchesForPlayer: 'Aucun match disputé ou programmé pour ce joueur.',
     toPlay: 'À jouer',
+    officialOnlyHint:
+      'Seuls la Saison 1 et les tournois marqués « Officiel » par le super admin attribuent des points et titres au classement général.',
+    unofficialZeroPts: 'Amical · 0 pt',
   },
   profile: {
     loginTitle: 'Connexion',
@@ -574,6 +588,8 @@ export const fr: TranslationDictionary = {
     confirmBan: 'Confirmer le ban',
     signupLoginFailedHint:
       'Mot de passe incorrect ou compte non encore créé avec cette adresse. Utilisez « Première connexion » si besoin.',
+    markOfficial: 'Marquer officiel',
+    unmarkOfficial: 'Retirer officiel',
   },
   shareCard: {
     title: 'Image à partager',
@@ -608,7 +624,7 @@ export const fr: TranslationDictionary = {
       },
       {
         title: '5. Classement général et parrainage',
-        body: 'Chaque tournoi terminé rapporte 50 pts au champion, 30 pts au finaliste et 15 pts au 3e. Partagez votre lien d’invitation personnalisé pour comptabiliser les joueurs que vous faites venir.',
+        body: 'Seuls la Saison 1 et les tournois marqués « Officiel » par le super administrateur attribuent des points (50 pts au champion, 30 pts au finaliste, 15 pts au 3e). Partagez votre lien d’invitation personnalisé pour comptabiliser vos parrainages.',
       },
     ],
   },
@@ -618,6 +634,8 @@ export const fr: TranslationDictionary = {
     syncNow: 'Synchroniser Steam + Gemini',
     syncing: 'Synchronisation...',
     syncSuccess: 'Actualités synchronisées ({added} ajoutée(s), doublons ignorés).',
+    syncPartialWarning:
+      'Synchronisation partielle : {added} ajoutée(s), {failed} article(s) ignoré(s) suite à une erreur Gemini (nouvel essai au prochain cycle).',
     addManualBtn: 'Ajouter une actu',
     manualTitle: 'Publier une actualité manuelle',
     titleFrLabel: 'Titre (Français)',
@@ -723,5 +741,8 @@ export const fr: TranslationDictionary = {
     adminAddPlayerTitle: 'Ajouter un joueur (Admin)',
     setupMissingNotice:
       'Les tables de la Saison 1 ne sont pas encore créées dans Supabase. Exécutez supabase/migration_v3.sql dans l’éditeur SQL.',
+    waitingOpponentLabel: 'Score & capture envoyés · En attente de l’adversaire',
+    proof1Label: 'Capture J1',
+    proof2Label: 'Capture J2',
   },
 };

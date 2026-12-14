@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Award,
   Ban,
   CheckCircle2,
   Clock,
@@ -29,6 +30,7 @@ import {
   fetchAdminDashboardData,
   finishTournament,
   reopenTournament,
+  setTournamentOfficialStatus,
   unbanUserProfile,
   type AdminDashboardData,
 } from '../lib/tournamentApi';
@@ -329,6 +331,20 @@ export function AdminSpaceView({
     }
   };
 
+  const handleToggleOfficialStatus = async (tr: Tournament) => {
+    setBusyTournamentId(tr.id);
+    setError(null);
+    try {
+      await setTournamentOfficialStatus(tr.id, !Boolean(tr.is_official));
+      await loadDashboard();
+      onDataChanged();
+    } catch (err) {
+      setError(translateErrorMessage(err, t, t.errors.actionFailed));
+    } finally {
+      setBusyTournamentId(null);
+    }
+  };
+
   const handleDeleteTournament = async (tournamentId: string) => {
     setBusyTournamentId(tournamentId);
     setError(null);
@@ -571,7 +587,15 @@ export function AdminSpaceView({
                   <div key={tr.id} className="hud-card rounded-2xl p-4 sm:p-5 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="text-base font-bold text-white truncate">{tr.name}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-white truncate">{tr.name}</h3>
+                          {tr.is_official && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[11px] font-bold uppercase tracking-wider text-[#FFE600]">
+                              <Award className="w-3 h-3" />
+                              <span>{t.tournaments.officialBadge}</span>
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
                           {formatTournamentType(tr.format, lang)} ·{' '}
                           <span className="font-mono-num">
@@ -595,6 +619,22 @@ export function AdminSpaceView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleToggleOfficialStatus(tr)}
+                          className={`min-h-[48px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 ${
+                            tr.is_official
+                              ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600] hover:bg-[#FFE600]/25'
+                              : 'bg-[#050B24]/85 border-white/10 hover:border-[#FFE600]/40 text-[#CBD5E1]'
+                          }`}
+                        >
+                          <Award className="w-3.5 h-3.5" />
+                          <span>
+                            {tr.is_official ? t.admin.unmarkOfficial : t.admin.markOfficial}
+                          </span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => onOpenTournament(tr.id)}

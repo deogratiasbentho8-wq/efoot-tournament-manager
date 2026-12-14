@@ -461,6 +461,10 @@ function MainApp() {
               setActiveNav('tournaments');
               setSelectedTournamentId(id);
             }}
+            onOpenSeason1={() => {
+              setSelectedPublicProfileUserId(null);
+              setActiveNav('season1');
+            }}
             onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
           />
         ) : (
@@ -721,6 +725,7 @@ function MainApp() {
         <CreateTournamentModal
           open={createModalOpen}
           userId={user.id}
+          isSuperAdmin={isSuperAdmin}
           onClose={() => setCreateModalOpen(false)}
           onCreated={(created) => {
             setCreateModalOpen(false);

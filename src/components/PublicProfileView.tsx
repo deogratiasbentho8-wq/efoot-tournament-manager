@@ -23,6 +23,7 @@ interface PublicProfileViewProps {
   stats: GlobalPlayerStats;
   onBack: () => void;
   onOpenTournament: (tournamentId: string) => void;
+  onOpenSeason1?: () => void;
   onSelectProfile?: (userId: string) => void;
 }
 
@@ -36,11 +37,20 @@ export function PublicProfileView({
   stats,
   onBack,
   onOpenTournament,
+  onOpenSeason1,
   onSelectProfile,
 }: PublicProfileViewProps) {
   const { lang, t } = useTranslation();
   const { profile, history, matchHistory } = stats;
-  const wonTournaments = history.filter((item) => item.placement === 1);
+  const wonTournaments = history.filter((item) => item.placement === 1 && item.isOfficial);
+
+  const openEntryTarget = (tournamentId: string, isSeason?: boolean) => {
+    if (isSeason && onOpenSeason1) {
+      onOpenSeason1();
+    } else {
+      onOpenTournament(tournamentId);
+    }
+  };
 
   return (
     <div className="space-y-5 animate-enter">
@@ -166,7 +176,7 @@ export function PublicProfileView({
               <button
                 key={`won-${item.tournament.id}-${item.player.id}`}
                 type="button"
-                onClick={() => onOpenTournament(item.tournament.id)}
+                onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
                 className="group w-full text-left hud-card border-[#FFE600]/30 hover:border-[#FFE600]/65 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -261,7 +271,7 @@ export function PublicProfileView({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">
                       <button
                         type="button"
-                        onClick={() => onOpenTournament(item.tournament.id)}
+                        onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
                         className="text-[#B8C4E0] hover:text-[#FFE600] transition-colors font-medium truncate max-w-[220px] sm:max-w-xs text-left"
                       >
                         {item.tournament.name}
@@ -282,7 +292,7 @@ export function PublicProfileView({
 
                 <button
                   type="button"
-                  onClick={() => onOpenTournament(item.tournament.id)}
+                  onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
                   className="self-end sm:self-center flex items-center gap-2.5 shrink-0 min-h-[40px] px-2 -mr-2 rounded-lg hover:bg-white/[0.04] transition-colors"
                   aria-label={interpolate(t.players.openTournamentAria, {
                     name: item.tournament.name,
@@ -325,12 +335,23 @@ export function PublicProfileView({
               <button
                 key={`${item.tournament.id}-${item.player.id}`}
                 type="button"
-                onClick={() => onOpenTournament(item.tournament.id)}
+                onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
                 className="w-full text-left px-4 sm:px-5 py-3.5 min-h-[72px] hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm sm:text-base font-bold text-white truncate">
-                    {item.tournament.name}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm sm:text-base font-bold text-white truncate">
+                      {item.tournament.name}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                        item.isOfficial
+                          ? 'bg-[#FFE600]/15 text-[#FFE600] border border-[#FFE600]/35'
+                          : 'bg-white/5 text-[#94A3B8] border border-white/10'
+                      }`}
+                    >
+                      {item.isOfficial ? t.tournaments.officialBadge : t.tournaments.unofficialBadge}
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">
                     <span>{item.player.team_name}</span>
@@ -349,6 +370,11 @@ export function PublicProfileView({
                 </div>
 
                 <div className="flex items-center gap-2.5 shrink-0">
+                  {!item.isOfficial && item.tournament.status === 'finished' && (
+                    <span className="text-xs font-medium text-[#94A3B8]">
+                      {t.players.unofficialZeroPts}
+                    </span>
+                  )}
                   {item.placement === 1 && (
                     <span className="text-xs font-bold text-[#FFE600]">
                       {t.players.championLabel} · +{item.pointsEarned} {t.common.pts}

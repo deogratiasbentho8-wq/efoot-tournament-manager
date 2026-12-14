@@ -185,6 +185,8 @@ export const en: TranslationDictionary = {
       'Please enter your username, team, city, and university.',
     seasonMinPlayersLaunch: 'Between 16 and 32 approved players are required to start Season 1.',
     seasonMaxPlayersExceeded: 'Season 1 is capped at 32 players maximum.',
+    superAdminOnlyOfficial:
+      'Only the super administrator can set or remove a tournament official status.',
   },
   setup: {
     title: 'Supabase connection required',
@@ -292,6 +294,12 @@ export const en: TranslationDictionary = {
     draftStandingsNotice: 'Standings will be initialized when the tournament starts.',
     knockoutStandingsNotice:
       'This tournament is single-elimination: check the Bracket tab.',
+    officialBadge: 'Official',
+    unofficialBadge: 'Friendly',
+    officialPointsActive: 'Official tournament · Counts toward global leaderboard',
+    unofficialNoPoints: 'Friendly tournament · No global leaderboard points',
+    markOfficialBtn: 'Mark official',
+    unmarkOfficialBtn: 'Remove official status',
   },
   draftLobby: {
     pendingRequests: 'Pending requests ({count})',
@@ -330,6 +338,9 @@ export const en: TranslationDictionary = {
     rulesLabel: 'Rules and info (optional)',
     rulesPlaceholder:
       'Match duration (6 min), random form, mandatory screenshot...',
+    officialToggleLabel: 'Official tournament (global leaderboard points)',
+    officialToggleDesc:
+      'Super admin only: awards 50 / 30 / 15 pts to podium finishers on the global leaderboard.',
   },
   matches: {
     noneGenerated: 'No matches generated yet.',
@@ -473,6 +484,9 @@ export const en: TranslationDictionary = {
     formColon: 'Form:',
     noMatchesForPlayer: 'No matches played or scheduled for this player.',
     toPlay: 'To play',
+    officialOnlyHint:
+      'Only Season 1 and tournaments marked Official by the super admin award global leaderboard points and titles.',
+    unofficialZeroPts: 'Friendly · 0 pts',
   },
   profile: {
     loginTitle: 'Sign in',
@@ -570,6 +584,8 @@ export const en: TranslationDictionary = {
     confirmBan: 'Confirm ban',
     signupLoginFailedHint:
       'Incorrect password or account not created yet with this address. Use "First setup" if needed.',
+    markOfficial: 'Mark official',
+    unmarkOfficial: 'Remove official',
   },
   shareCard: {
     title: 'Shareable image',
@@ -604,7 +620,7 @@ export const en: TranslationDictionary = {
       },
       {
         title: '5. Global rankings & referrals',
-        body: 'Finished tournaments award 50 pts to the champion, 30 pts to the runner-up, and 15 pts for 3rd place. Share your personal invite link to track referrals.',
+        body: 'Only Season 1 and tournaments marked Official by the super administrator award points (50 pts champion, 30 pts runner-up, 15 pts 3rd place). Share your personal invite link to track referrals.',
       },
     ],
   },
@@ -614,6 +630,8 @@ export const en: TranslationDictionary = {
     syncNow: 'Sync Steam + Gemini',
     syncing: 'Syncing...',
     syncSuccess: 'News synced ({added} added, duplicates skipped).',
+    syncPartialWarning:
+      'Partial sync: {added} added, {failed} article(s) skipped due to a Gemini error (will retry next sync).',
     addManualBtn: 'Add news',
     manualTitle: 'Publish manual news item',
     titleFrLabel: 'Title (French)',
@@ -717,5 +735,8 @@ export const en: TranslationDictionary = {
     adminAddPlayerTitle: 'Add player (Admin)',
     setupMissingNotice:
       'Season 1 database tables are not created yet in Supabase. Run supabase/migration_v3.sql in your SQL Editor.',
+    waitingOpponentLabel: 'Score & screenshot sent · Waiting for opponent',
+    proof1Label: 'P1 proof',
+    proof2Label: 'P2 proof',
   },
 };

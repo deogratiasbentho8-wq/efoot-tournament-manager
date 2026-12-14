@@ -168,15 +168,41 @@ export async function launchSeasonOne(
   if (updErr) throw updErr;
 }
 
+export async function uploadSeasonMatchProof(
+  seasonId: string,
+  matchId: string,
+  file: File,
+  slot: 'p1' | 'p2'
+): Promise<string> {
+  const client = requireSupabase();
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const filePath = `season-${seasonId}/${matchId}-${slot}-${Date.now()}.${ext}`;
+
+  const { error: uploadErr } = await client.storage
+    .from('match-proofs')
+    .upload(filePath, file, { upsert: true });
+
+  if (uploadErr) throw uploadErr;
+
+  const { data } = client.storage.from('match-proofs').getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
 export async function submitSeasonPlayerScore(input: {
   match: SeasonMatch;
   slot: 'p1' | 'p2';
   score1: number;
   score2: number;
+  proofFile: File;
   userId: string;
 }): Promise<'pending_confirmation' | 'finished' | 'disputed'> {
   const client = requireSupabase();
-  const { match, slot, score1, score2, userId } = input;
+  const { match, slot, score1, score2, proofFile, userId } = input;
+  if (!proofFile) {
+    throw new Error('Score valide et capture de preuve obligatoires pour déclarer le match.');
+  }
+
+  const proofUrl = await uploadSeasonMatchProof(match.season_id, match.id, proofFile, slot);
   const nowIso = new Date().toISOString();
 
   const otherSubmitted =
@@ -189,11 +215,13 @@ export async function submitSeasonPlayerScore(input: {
       ? {
           p1_score1: score1,
           p1_score2: score2,
+          p1_proof_url: proofUrl,
           p1_submitted_at: nowIso,
         }
       : {
           p2_score1: score1,
           p2_score2: score2,
+          p2_proof_url: proofUrl,
           p2_submitted_at: nowIso,
         };
 

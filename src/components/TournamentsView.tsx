@@ -147,9 +147,16 @@ export function TournamentsView({
               className="w-full min-h-[82px] text-left hud-card hover:border-[#FFE600]/45 hover:-translate-y-0.5 active:scale-[0.99] rounded-2xl p-4 sm:p-5 transition-all duration-200 flex items-center justify-between gap-4 group"
             >
               <div className="min-w-0 flex-1">
-                <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#FFE600] transition-colors tracking-wide">
-                  {item.name}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#FFE600] transition-colors tracking-wide">
+                    {item.name}
+                  </h2>
+                  {item.is_official && (
+                    <span className="px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[10px] font-bold uppercase tracking-wider text-[#FFE600] shrink-0">
+                      {t.tournaments.officialBadge}
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#B8C4E0] mt-1">
                   <span>{formatTournamentType(item.format, lang)}</span>
                   <span aria-hidden="true">·</span>

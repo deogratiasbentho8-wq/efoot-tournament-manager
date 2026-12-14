@@ -26,7 +26,10 @@ function stripBbCodeAndClean(raw: string): string {
     .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]]*/gi, ' ')
     .replace(/\[img\][\s\S]*?\[\/img\]/gi, ' ')
     .replace(/\[url=([^\]]*)\]([\s\S]*?)\[\/url\]/gi, '$2')
-    .replace(/\[\/?(b|i|u|strike|h1|h2|h3|list|\*|quote|code|spoiler|table|tr|td|th|url|noparse)[^\]]*\]/gi, ' ')
+    .replace(
+      /\[\/?(p|b|i|u|strike|h1|h2|h3|list|\*|quote|code|spoiler|table|tr|td|th|url|noparse)[^\]]*\]/gi,
+      ' '
+    )
     .replace(/<[^>]+>/g, ' ')
     .replace(/\r?\n+/g, ' ')
     .replace(/\s{2,}/g, ' ')
@@ -152,7 +155,7 @@ async function startServer() {
       };
       const rawItems = steamPayload?.appnews?.newsitems ?? [];
       if (!Array.isArray(rawItems) || rawItems.length === 0) {
-        res.json({ ok: true, added: 0, skipped: 0 });
+        res.json({ ok: true, added: 0, skipped: 0, failed: 0 });
         return;
       }
 
@@ -173,22 +176,34 @@ async function startServer() {
       );
 
       if (freshItems.length === 0) {
-        res.json({ ok: true, added: 0, skipped: rawItems.length });
+        res.json({ ok: true, added: 0, skipped: rawItems.length, failed: 0 });
         return;
       }
 
-      const ai = geminiApiKey
-        ? new GoogleGenAI({
-            apiKey: geminiApiKey,
-            httpOptions: {
-              headers: {
-                'User-Agent': 'aistudio-build',
-              },
-            },
-          })
-        : null;
+      if (!geminiApiKey) {
+        console.error(
+          '[news-sync] GEMINI_API_KEY is missing; skipping news save so items retry on next sync.'
+        );
+        res.status(500).json({
+          keptExisting: true,
+          added: 0,
+          failed: freshItems.length,
+          error: 'Gemini configuration missing; news items were not saved and will retry later.',
+        });
+        return;
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey: geminiApiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
 
       const rowsToInsert = [];
+      let failedCount = 0;
 
       for (const item of freshItems) {
         const cleanTitle = stripBbCodeAndClean(item.title).slice(0, 180) || 'eFootball News';
@@ -196,67 +211,77 @@ async function startServer() {
         const publishedAt = new Date((Number(item.date) || 0) * 1000).toISOString();
         const safeSourceUrl = sanitizeExternalHttpUrl(item.url);
 
-        let titleFr = cleanTitle;
-        let titleEn = cleanTitle;
-        let summaryFr = cleanContent.slice(0, 260) || cleanTitle;
-        let summaryEn = cleanContent.slice(0, 260) || cleanTitle;
-        let category = fallbackCategory(cleanTitle, cleanContent);
+        let titleFr = '';
+        let titleEn = '';
+        let summaryFr = '';
+        let summaryEn = '';
+        let category: NewsCategory = fallbackCategory(cleanTitle, cleanContent);
 
-        if (ai) {
-          try {
-            const prompt = [
-              'Tu es un rédacteur neutre et strict pour une application eFootball.',
-              'À partir UNIQUEMENT du texte officiel Steam ci-dessous, rédige sans RIEN inventer (aucun chiffre, date, joueur ou événement absent du texte) :',
-              '- title_fr : titre court et fidèle en français (max 90 caractères)',
-              '- summary_fr : résumé court en français (1 à 2 phrases, max 240 caractères)',
-              '- title_en : short faithful title in English (max 90 chars)',
-              '- summary_en : short summary in English (1 to 2 sentences, max 240 chars)',
-              '- category : exactement une valeur parmi update, new_players, event, maintenance',
-              '',
-              `TITRE SOURCE : ${cleanTitle}`,
-              `CONTENU SOURCE : ${cleanContent || cleanTitle}`,
-            ].join('\n');
+        try {
+          const prompt = [
+            'Tu es un rédacteur neutre et strict pour une application eFootball.',
+            'À partir UNIQUEMENT du texte officiel Steam ci-dessous, rédige sans RIEN inventer (aucun chiffre, date, joueur ou événement absent du texte) :',
+            '- title_fr : titre court et fidèle en français (max 90 caractères)',
+            '- summary_fr : résumé court en français (1 à 2 phrases, max 240 caractères)',
+            '- title_en : short faithful title in English (max 90 chars)',
+            '- summary_en : short summary in English (1 to 2 sentences, max 240 chars)',
+            '- category : exactement une valeur parmi update, new_players, event, maintenance',
+            '',
+            `TITRE SOURCE : ${cleanTitle}`,
+            `CONTENU SOURCE : ${cleanContent || cleanTitle}`,
+          ].join('\n');
 
-            const response = await ai.models.generateContent({
-              model: 'gemini-4-hydrogen',
-              contents: prompt,
-              config: {
-                responseMimeType: 'application/json',
-                responseSchema: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title_fr: { type: Type.STRING },
-                    summary_fr: { type: Type.STRING },
-                    title_en: { type: Type.STRING },
-                    summary_en: { type: Type.STRING },
-                    category: {
-                      type: Type.STRING,
-                      enum: ['update', 'new_players', 'event', 'maintenance'],
-                    },
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: prompt,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title_fr: { type: Type.STRING },
+                  summary_fr: { type: Type.STRING },
+                  title_en: { type: Type.STRING },
+                  summary_en: { type: Type.STRING },
+                  category: {
+                    type: Type.STRING,
+                    enum: ['update', 'new_players', 'event', 'maintenance'],
                   },
-                  required: ['title_fr', 'summary_fr', 'title_en', 'summary_en', 'category'],
                 },
+                required: ['title_fr', 'summary_fr', 'title_en', 'summary_en', 'category'],
               },
-            });
+            },
+          });
 
-            const text = response.text;
-            if (text) {
-              const parsed = JSON.parse(text) as {
-                title_fr?: string;
-                summary_fr?: string;
-                title_en?: string;
-                summary_en?: string;
-                category?: string;
-              };
-              if (parsed.title_fr?.trim()) titleFr = parsed.title_fr.trim().slice(0, 140);
-              if (parsed.summary_fr?.trim()) summaryFr = parsed.summary_fr.trim().slice(0, 400);
-              if (parsed.title_en?.trim()) titleEn = parsed.title_en.trim().slice(0, 140);
-              if (parsed.summary_en?.trim()) summaryEn = parsed.summary_en.trim().slice(0, 400);
-              category = normalizeCategory(parsed.category, cleanTitle, cleanContent);
-            }
-          } catch {
-            // Repli sûr sur le texte source nettoyé sans BBCode
+          const text = response.text;
+          if (!text) {
+            throw new Error('Empty response text from Gemini');
           }
+
+          const parsed = JSON.parse(text) as {
+            title_fr?: string;
+            summary_fr?: string;
+            title_en?: string;
+            summary_en?: string;
+            category?: string;
+          };
+
+          titleFr = stripBbCodeAndClean(parsed.title_fr ?? '').slice(0, 140);
+          summaryFr = stripBbCodeAndClean(parsed.summary_fr ?? '').slice(0, 400);
+          titleEn = stripBbCodeAndClean(parsed.title_en ?? '').slice(0, 140);
+          summaryEn = stripBbCodeAndClean(parsed.summary_en ?? '').slice(0, 400);
+          category = normalizeCategory(parsed.category, cleanTitle, cleanContent);
+
+          if (!titleFr || !summaryFr || !titleEn || !summaryEn) {
+            throw new Error('Incomplete Gemini JSON fields');
+          }
+        } catch (geminiErr) {
+          failedCount += 1;
+          console.error(
+            `[news-sync] Gemini failed for Steam gid=${item.gid}; item skipped for next sync:`,
+            geminiErr
+          );
+          continue;
         }
 
         rowsToInsert.push({
@@ -273,6 +298,18 @@ async function startServer() {
         });
       }
 
+      if (rowsToInsert.length === 0) {
+        res.status(502).json({
+          keptExisting: true,
+          added: 0,
+          skipped: rawItems.length - freshItems.length,
+          failed: failedCount,
+          error:
+            'Gemini summarization failed for new Steam articles. Items were skipped and will retry on next sync.',
+        });
+        return;
+      }
+
       const { error: upsertErr } = await dbClient
         .from('efootball_news')
         .upsert(rowsToInsert, { onConflict: 'gid', ignoreDuplicates: true });
@@ -285,9 +322,11 @@ async function startServer() {
       res.json({
         ok: true,
         added: rowsToInsert.length,
-        skipped: rawItems.length - rowsToInsert.length,
+        skipped: rawItems.length - freshItems.length,
+        failed: failedCount,
       });
     } catch (err) {
+      console.error('[news-sync] Unexpected sync failure:', err);
       res.status(500).json({
         keptExisting: true,
         error: err instanceof Error ? err.message : 'Unexpected sync failure.',

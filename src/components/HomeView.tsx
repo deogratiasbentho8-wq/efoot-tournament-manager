@@ -172,9 +172,16 @@ export function HomeView({
                   className="group w-full text-left rounded-2xl bg-[#070D26]/75 hover:bg-[#0B1438]/90 border border-white/[0.1] hover:border-[#FFE600]/50 p-5 sm:p-6 flex flex-col justify-between gap-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_12px_32px_-16px_rgba(2,6,23,0.9)]"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide text-white group-hover:text-[#FFE600] transition-colors line-clamp-2">
-                      {tr.name}
-                    </h3>
+                    <div className="min-w-0">
+                      {tr.is_official && (
+                        <span className="inline-block mb-1.5 px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[10px] font-bold uppercase tracking-wider text-[#FFE600]">
+                          {t.tournaments.officialBadge}
+                        </span>
+                      )}
+                      <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide text-white group-hover:text-[#FFE600] transition-colors line-clamp-2">
+                        {tr.name}
+                      </h3>
+                    </div>
                     <ChevronRight className="w-5 h-5 text-[#94A3B8] group-hover:text-[#FFE600] shrink-0 mt-0.5 transition-transform group-hover:translate-x-0.5" />
                   </div>
 
