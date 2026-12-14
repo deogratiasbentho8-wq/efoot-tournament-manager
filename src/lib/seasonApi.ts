@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Season, SeasonMatch, SeasonPlayer } from '../types/database';
+import type { Season, SeasonCategory, SeasonMatch, SeasonPlayer } from '../types/database';
 
 function requireSupabase() {
   if (!supabase) {
@@ -9,22 +9,22 @@ function requireSupabase() {
 }
 
 export interface SeasonBundle {
+  seasons: Season[];
   season: Season | null;
   players: SeasonPlayer[];
   matches: SeasonMatch[];
   setupMissing: boolean;
 }
 
-export async function fetchSeasonOneBundle(): Promise<SeasonBundle> {
+export async function fetchSeasonBundle(seasonNumber?: number): Promise<SeasonBundle> {
   if (!supabase) {
-    return { season: null, players: [], matches: [], setupMissing: false };
+    return { seasons: [], season: null, players: [], matches: [], setupMissing: false };
   }
 
-  const { data: seasonData, error: seasonErr } = await supabase
+  const { data: seasonsData, error: seasonErr } = await supabase
     .from('seasons')
     .select('*')
-    .eq('slug', 'saison-1')
-    .maybeSingle();
+    .order('season_number', { ascending: true });
 
   if (seasonErr) {
     if (
@@ -32,27 +32,35 @@ export async function fetchSeasonOneBundle(): Promise<SeasonBundle> {
       seasonErr.code === 'PGRST205' ||
       seasonErr.message.includes('seasons')
     ) {
-      return { season: null, players: [], matches: [], setupMissing: true };
+      return { seasons: [], season: null, players: [], matches: [], setupMissing: true };
     }
     throw seasonErr;
   }
 
-  const season = (seasonData as Season | null) ?? null;
-  if (!season) {
-    return { season: null, players: [], matches: [], setupMissing: false };
+  const seasons = (seasonsData ?? []) as Season[];
+  if (seasons.length === 0) {
+    return { seasons: [], season: null, players: [], matches: [], setupMissing: false };
   }
+
+  const selectedSeason =
+    (seasonNumber !== undefined
+      ? seasons.find((s) => s.season_number === seasonNumber)
+      : undefined) ??
+    seasons.find((s) => s.status !== 'finished') ??
+    seasons[seasons.length - 1] ??
+    seasons[0];
 
   const [{ data: playersData, error: pErr }, { data: matchesData, error: mErr }] =
     await Promise.all([
       supabase
         .from('season_players')
         .select('*')
-        .eq('season_id', season.id)
+        .eq('season_id', selectedSeason.id)
         .order('created_at', { ascending: true }),
       supabase
         .from('season_matches')
         .select('*')
-        .eq('season_id', season.id)
+        .eq('season_id', selectedSeason.id)
         .order('round', { ascending: true })
         .order('match_order', { ascending: true }),
     ]);
@@ -61,11 +69,49 @@ export async function fetchSeasonOneBundle(): Promise<SeasonBundle> {
   if (mErr) throw mErr;
 
   return {
-    season,
+    seasons,
+    season: selectedSeason,
     players: (playersData ?? []) as SeasonPlayer[],
     matches: (matchesData ?? []) as SeasonMatch[],
     setupMissing: false,
   };
+}
+
+export async function fetchSeasonOneBundle(): Promise<SeasonBundle> {
+  return fetchSeasonBundle(1);
+}
+
+export async function createSeason(input: {
+  season_number: number;
+  title: string;
+  competition_category: SeasonCategory;
+  min_players: number;
+  max_players: number;
+  reward_text?: string | null;
+  rules_text?: string | null;
+  created_by: string;
+}): Promise<Season> {
+  const client = requireSupabase();
+  const slug = `saison-${input.season_number}`;
+  const { data, error } = await client
+    .from('seasons')
+    .insert({
+      slug,
+      season_number: input.season_number,
+      title: input.title.trim(),
+      competition_category: input.competition_category,
+      min_players: input.min_players,
+      max_players: input.max_players,
+      reward_text: input.reward_text?.trim() || null,
+      rules_text: input.rules_text?.trim() || null,
+      status: 'registration',
+      created_by: input.created_by,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Season;
 }
 
 export async function registerForSeason(input: {
@@ -73,21 +119,27 @@ export async function registerForSeason(input: {
   userId: string | null;
   pseudo: string;
   team_name: string;
-  city: string;
-  university: string;
+  city?: string;
+  university?: string;
+  country?: string | null;
 }): Promise<SeasonPlayer> {
   const client = requireSupabase();
+  const payload: Record<string, unknown> = {
+    season_id: input.seasonId,
+    user_id: input.userId,
+    pseudo: input.pseudo.trim(),
+    team_name: input.team_name.trim(),
+    city: (input.city ?? '').trim(),
+    university: (input.university ?? '').trim(),
+    registration_status: 'approved',
+  };
+  if (input.country !== undefined) {
+    payload.country = input.country ? input.country.trim() : null;
+  }
+
   const { data, error } = await client
     .from('season_players')
-    .insert({
-      season_id: input.seasonId,
-      user_id: input.userId,
-      pseudo: input.pseudo.trim(),
-      team_name: input.team_name.trim(),
-      city: input.city.trim(),
-      university: input.university.trim(),
-      registration_status: 'approved',
-    })
+    .insert(payload)
     .select()
     .single();
 
@@ -101,13 +153,15 @@ export async function removeSeasonPlayer(playerId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function launchSeasonOne(
+export async function launchSeason(
   season: Season,
   approvedPlayers: SeasonPlayer[]
 ): Promise<void> {
   const client = requireSupabase();
   if (approvedPlayers.length < season.min_players || approvedPlayers.length > season.max_players) {
-    throw new Error('La Saison 1 nécessite entre 16 et 32 joueurs validés.');
+    throw new Error(
+      `Cette saison nécessite entre ${season.min_players} et ${season.max_players} joueurs validés.`
+    );
   }
 
   // Algorithme de Berger (tous contre tous en aller simple)
@@ -304,7 +358,9 @@ export async function adminResolveSeasonMatch(input: {
   if (error) throw error;
 }
 
-export async function finishSeasonOne(input: {
+export const launchSeasonOne = launchSeason;
+
+export async function finishSeason(input: {
   seasonId: string;
   championPlayerId: string | null;
   runnerUpPlayerId: string | null;
@@ -323,3 +379,5 @@ export async function finishSeasonOne(input: {
     .eq('id', input.seasonId);
   if (error) throw error;
 }
+
+export const finishSeasonOne = finishSeason;

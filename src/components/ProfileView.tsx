@@ -3,6 +3,7 @@ import { Award, BookOpen, Check, ChevronRight, LogOut, Shield, ShieldAlert, User
 import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
+import { getSortedCountries } from '../lib/countries';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
 import { updateMyProfile, type UserMatchItem } from '../lib/tournamentApi';
 import { AuthView } from './AuthView';
@@ -24,8 +25,9 @@ export function ProfileView({
   onOpenGuide,
 }: ProfileViewProps) {
   const { user, profile, refreshProfile, signOut } = useAuth();
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
   const [pseudo, setPseudo] = useState(profile?.pseudo ?? '');
+  const [country, setCountry] = useState(profile?.country ?? '');
   const [city, setCity] = useState(profile?.city ?? '');
   const [university, setUniversity] = useState(profile?.university ?? '');
   const [saving, setSaving] = useState(false);
@@ -34,9 +36,12 @@ export function ProfileView({
 
   useEffect(() => {
     setPseudo(profile?.pseudo ?? '');
+    setCountry(profile?.country ?? '');
     setCity(profile?.city ?? '');
     setUniversity(profile?.university ?? '');
   }, [profile]);
+
+  const sortedCountries = getSortedCountries(lang);
 
   if (!user) {
     return <AuthView />;
@@ -81,7 +86,7 @@ export function ProfileView({
     setError(null);
     setSavedMsg(null);
     try {
-      await updateMyProfile(user.id, pseudo, { city, university });
+      await updateMyProfile(user.id, pseudo, { country, city, university });
       await refreshProfile();
       setSavedMsg(t.profile.profileUpdated);
     } catch (err) {
@@ -251,6 +256,27 @@ export function ProfileView({
             onChange={(e) => setPseudo(e.target.value)}
             className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
           />
+        </div>
+
+        <div>
+          <label htmlFor="profile-country" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
+            {t.profile.countryLabel}
+          </label>
+          <select
+            id="profile-country"
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+            className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
+          >
+            <option value="" className="bg-[#050B24] text-[#94A3B8]">
+              {t.profile.countryPlaceholder}
+            </option>
+            {sortedCountries.map((c) => (
+              <option key={c.code} value={c.code} className="bg-[#050B24] text-white">
+                {lang === 'en' ? c.en : c.fr}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

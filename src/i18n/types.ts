@@ -61,7 +61,7 @@ export interface TranslationDictionary {
     mainAria: string;
     home: string;
     tournaments: string;
-    season1: string;
+    seasons: string;
     news: string;
     players: string;
     myMatches: string;
@@ -70,6 +70,17 @@ export interface TranslationDictionary {
     profile: string;
     createTournament: string;
     languageToggleAria: string;
+  };
+  categories: {
+    university: string;
+    inter_state: string;
+    friendly: string;
+    universityShort: string;
+    inter_stateShort: string;
+    friendlyShort: string;
+    universityDesc: string;
+    inter_stateDesc: string;
+    friendlyDesc: string;
   };
   formats: {
     league: string;
@@ -180,7 +191,12 @@ export interface TranslationDictionary {
     seasonRegisterFieldsRequired: string;
     seasonMinPlayersLaunch: string;
     seasonMaxPlayersExceeded: string;
+    seasonCreateFailed: string;
+    seasonMinPlayersConfig: string;
     superAdminOnlyOfficial: string;
+    superAdminOnlyCategory: string;
+    universityRequiredProfile: string;
+    countryRequiredProfile: string;
   };
   setup: {
     title: string;
@@ -224,10 +240,17 @@ export interface TranslationDictionary {
     finishedPlural: string;
     tabOngoing: string;
     tabFinished: string;
+    categoryTabs: {
+      university: string;
+      inter_state: string;
+      friendly: string;
+    };
     emptyOngoingTitle: string;
     emptyFinishedTitle: string;
     emptyOngoingDesc: string;
     emptyFinishedDesc: string;
+    emptyCategoryTitle: string;
+    emptyCategoryDesc: string;
     backToTournaments: string;
     closing: string;
     closeTournament: string;
@@ -289,6 +312,11 @@ export interface TranslationDictionary {
     unofficialNoPoints: string;
     markOfficialBtn: string;
     unmarkOfficialBtn: string;
+    categoryLabel: string;
+    changeCategoryLabel: string;
+    categoryRequiredUniversityBanner: string;
+    categoryRequiredCountryBanner: string;
+    completeProfileBtn: string;
   };
   draftLobby: {
     pendingRequests: string;
@@ -328,6 +356,9 @@ export interface TranslationDictionary {
     rulesPlaceholder: string;
     officialToggleLabel: string;
     officialToggleDesc: string;
+    categoryLabel: string;
+    categoryFriendlyHint: string;
+    categoryAdminHint: string;
   };
   matches: {
     noneGenerated: string;
@@ -464,6 +495,25 @@ export interface TranslationDictionary {
     toPlay: string;
     officialOnlyHint: string;
     unofficialZeroPts: string;
+    tabUniversity: string;
+    tabInterState: string;
+    tabFriendly: string;
+    subTabPlayers: string;
+    subTabCards: string;
+    subTabUniversities: string;
+    subTabCountries: string;
+    friendlyZeroPtsNotice: string;
+    noUniversityPlayers: string;
+    noInterStatePlayers: string;
+    noFriendlyPlayers: string;
+    noUniversityRankings: string;
+    noCountryRankings: string;
+    colUniversity: string;
+    colCountry: string;
+    colPlayers: string;
+    colTournaments: string;
+    universityLabel: string;
+    countryLabel: string;
   };
   profile: {
     loginTitle: string;
@@ -496,6 +546,8 @@ export interface TranslationDictionary {
     adminSpaceSub: string;
     guideTitle: string;
     playerInfoTitle: string;
+    countryLabel: string;
+    countryPlaceholder: string;
     cityLabel: string;
     cityPlaceholder: string;
     universityLabel: string;
@@ -612,8 +664,10 @@ export interface TranslationDictionary {
   };
   season: {
     title: string;
+    editionLabel: string;
     badge: string;
-    subtitle: string;
+    subtitleUniversity: string;
+    subtitleInterState: string;
     publicShareBanner: string;
     whatsappShareText: string;
     tabs: {
@@ -621,6 +675,7 @@ export interface TranslationDictionary {
       calendar: string;
       cities: string;
       universities: string;
+      countries: string;
       palmares: string;
     };
     status: {
@@ -633,12 +688,16 @@ export interface TranslationDictionary {
     kpiDisputes: string;
     kpiCities: string;
     kpiUniversities: string;
+    kpiCountries: string;
     registrationTitle: string;
-    registrationSubtitle: string;
+    registrationSubUniversity: string;
+    registrationSubInterState: string;
     cityLabel: string;
     cityPlaceholder: string;
     universityLabel: string;
     universityPlaceholder: string;
+    countryLabel: string;
+    countryPlaceholder: string;
     pseudoLabel: string;
     teamLabel: string;
     joinSeasonBtn: string;
@@ -663,8 +722,11 @@ export interface TranslationDictionary {
     cityRankingSub: string;
     universityRankingTitle: string;
     universityRankingSub: string;
+    countryRankingTitle: string;
+    countryRankingSub: string;
     colCity: string;
     colUniversity: string;
+    colCountry: string;
     colPlayers: string;
     palmaresTitle: string;
     palmaresEmpty: string;
@@ -673,10 +735,12 @@ export interface TranslationDictionary {
     thirdLabel: string;
     bestCityLabel: string;
     bestUniversityLabel: string;
+    bestCountryLabel: string;
     noParticipantsYet: string;
     noCalendarYet: string;
     noCityStatsYet: string;
     noUniversityStatsYet: string;
+    noCountryStatsYet: string;
     disputesQueueTitle: string;
     filterAllMatches: string;
     filterDisputedOnly: string;
@@ -685,5 +749,16 @@ export interface TranslationDictionary {
     waitingOpponentLabel: string;
     proof1Label: string;
     proof2Label: string;
+    createSeasonBtn: string;
+    createSeasonTitle: string;
+    seasonNumberLabel: string;
+    seasonTitleLabel: string;
+    seasonCategoryLabel: string;
+    minPlayersLabel: string;
+    maxPlayersLabel: string;
+    createSeasonSubmit: string;
+    profileUniversityMissing: string;
+    profileCountryMissing: string;
+    editProfileBtn: string;
   };
 }

@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Plus, Trophy } from 'lucide-react';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
-import { formatTournamentStatus, formatTournamentType } from '../lib/formatters';
-import type { Tournament } from '../types/database';
+import {
+  formatCompetitionCategory,
+  formatTournamentStatus,
+  formatTournamentType,
+} from '../lib/formatters';
+import { getTournamentCategory } from '../lib/leaderboard';
+import type { CompetitionCategory, Tournament } from '../types/database';
 
 interface TournamentsViewProps {
   tournaments: Tournament[];
@@ -13,6 +18,12 @@ interface TournamentsViewProps {
   onRefresh: () => void;
 }
 
+const CATEGORY_BADGE_CLASSES: Record<CompetitionCategory, string> = {
+  university: 'bg-[#38BDF8]/15 border-[#38BDF8]/40 text-[#7DD3FC]',
+  inter_state: 'bg-[#A855F7]/15 border-[#A855F7]/45 text-[#D8B4FE]',
+  friendly: 'bg-white/5 border-white/15 text-[#CBD5E1]',
+};
+
 export function TournamentsView({
   tournaments,
   loading,
@@ -22,16 +33,35 @@ export function TournamentsView({
   onRefresh,
 }: TournamentsViewProps) {
   const { lang, t } = useTranslation();
+  const [categoryTab, setCategoryTab] = useState<CompetitionCategory>('university');
   const [filter, setFilter] = useState<'ongoing' | 'finished'>('ongoing');
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CompetitionCategory, number> = {
+      university: 0,
+      inter_state: 0,
+      friendly: 0,
+    };
+    tournaments.forEach((tr) => {
+      counts[getTournamentCategory(tr)] += 1;
+    });
+    return counts;
+  }, [tournaments]);
+
+  const categoryTournaments = useMemo(
+    () => tournaments.filter((tr) => getTournamentCategory(tr) === categoryTab),
+    [tournaments, categoryTab]
+  );
+
   const ongoingTournaments = useMemo(
-    () => tournaments.filter((tItem) => tItem.status === 'ongoing' || tItem.status === 'draft'),
-    [tournaments]
+    () =>
+      categoryTournaments.filter((tItem) => tItem.status === 'ongoing' || tItem.status === 'draft'),
+    [categoryTournaments]
   );
 
   const finishedTournaments = useMemo(
-    () => tournaments.filter((tItem) => tItem.status === 'finished'),
-    [tournaments]
+    () => categoryTournaments.filter((tItem) => tItem.status === 'finished'),
+    [categoryTournaments]
   );
 
   const visibleList = filter === 'ongoing' ? ongoingTournaments : finishedTournaments;
@@ -67,29 +97,69 @@ export function TournamentsView({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:inline-grid gap-1 p-1 hud-card rounded-xl">
-        <button
-          type="button"
-          onClick={() => setFilter('ongoing')}
-          className={`min-h-[48px] px-5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
-            filter === 'ongoing'
-              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
-              : 'text-[#B8C4E0] hover:text-white'
-          }`}
-        >
-          {interpolate(t.tournaments.tabOngoing, { count: ongoingTournaments.length })}
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter('finished')}
-          className={`min-h-[48px] px-5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
-            filter === 'finished'
-              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
-              : 'text-[#B8C4E0] hover:text-white'
-          }`}
-        >
-          {interpolate(t.tournaments.tabFinished, { count: finishedTournaments.length })}
-        </button>
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-1 p-1 hud-card rounded-xl">
+          {(
+            [
+              {
+                id: 'university' as const,
+                label: interpolate(t.tournaments.categoryTabs.university, {
+                  count: categoryCounts.university,
+                }),
+              },
+              {
+                id: 'inter_state' as const,
+                label: interpolate(t.tournaments.categoryTabs.inter_state, {
+                  count: categoryCounts.inter_state,
+                }),
+              },
+              {
+                id: 'friendly' as const,
+                label: interpolate(t.tournaments.categoryTabs.friendly, {
+                  count: categoryCounts.friendly,
+                }),
+              },
+            ]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCategoryTab(tab.id)}
+              className={`min-h-[48px] px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                categoryTab === tab.id
+                  ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 sm:inline-grid gap-1 p-1 hud-card rounded-xl">
+          <button
+            type="button"
+            onClick={() => setFilter('ongoing')}
+            className={`min-h-[44px] px-5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+              filter === 'ongoing'
+                ? 'bg-white/15 text-white font-bold border border-white/20'
+                : 'text-[#B8C4E0] hover:text-white'
+            }`}
+          >
+            {interpolate(t.tournaments.tabOngoing, { count: ongoingTournaments.length })}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('finished')}
+            className={`min-h-[44px] px-5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+              filter === 'finished'
+                ? 'bg-white/15 text-white font-bold border border-white/20'
+                : 'text-[#B8C4E0] hover:text-white'
+            }`}
+          >
+            {interpolate(t.tournaments.tabFinished, { count: finishedTournaments.length })}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -151,11 +221,13 @@ export function TournamentsView({
                   <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#FFE600] transition-colors tracking-wide">
                     {item.name}
                   </h2>
-                  {item.is_official && (
-                    <span className="px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[10px] font-bold uppercase tracking-wider text-[#FFE600] shrink-0">
-                      {t.tournaments.officialBadge}
-                    </span>
-                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                      CATEGORY_BADGE_CLASSES[getTournamentCategory(item)]
+                    }`}
+                  >
+                    {formatCompetitionCategory(getTournamentCategory(item), lang)}
+                  </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#B8C4E0] mt-1">
                   <span>{formatTournamentType(item.format, lang)}</span>

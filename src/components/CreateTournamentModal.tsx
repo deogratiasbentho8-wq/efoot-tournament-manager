@@ -2,7 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { createTournament } from '../lib/tournamentApi';
-import type { RegistrationMode, Tournament, TournamentFormat } from '../types/database';
+import type {
+  CompetitionCategory,
+  RegistrationMode,
+  Tournament,
+  TournamentFormat,
+} from '../types/database';
 
 interface CreateTournamentModalProps {
   open: boolean;
@@ -29,7 +34,7 @@ export function CreateTournamentModal({
   const [startDate, setStartDate] = useState('');
   const [rewardText, setRewardText] = useState('');
   const [rulesText, setRulesText] = useState('');
-  const [isOfficial, setIsOfficial] = useState(false);
+  const [category, setCategory] = useState<CompetitionCategory>('friendly');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +79,7 @@ export function CreateTournamentModal({
 
     setSubmitting(true);
     try {
+      const finalCategory: CompetitionCategory = isSuperAdmin ? category : 'friendly';
       const created = await createTournament({
         name,
         format,
@@ -83,7 +89,8 @@ export function CreateTournamentModal({
         start_date: startDate ? new Date(startDate).toISOString() : null,
         reward_text: rewardText.trim() || null,
         rules_text: rulesText.trim() || null,
-        is_official: isSuperAdmin ? isOfficial : false,
+        competition_category: finalCategory,
+        is_official: finalCategory !== 'friendly',
       });
       setName('');
       setFormat('league');
@@ -92,7 +99,7 @@ export function CreateTournamentModal({
       setStartDate('');
       setRewardText('');
       setRulesText('');
-      setIsOfficial(false);
+      setCategory('friendly');
       onCreated(created);
     } catch (err) {
       setError(translateErrorMessage(err, t, t.errors.createTournamentFailed));
@@ -283,23 +290,55 @@ export function CreateTournamentModal({
             />
           </div>
 
-          {isSuperAdmin && (
-            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#050B24]/85 border border-[#FFE600]/30 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isOfficial}
-                onChange={(e) => setIsOfficial(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-[#FFE600] rounded"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-[#FFE600]">
-                  {t.createTournament.officialToggleLabel}
-                </span>
-                <span className="block text-xs text-[#B8C4E0] mt-0.5">
-                  {t.createTournament.officialToggleDesc}
-                </span>
+          {isSuperAdmin ? (
+            <div>
+              <span className="block text-sm font-medium text-[#FFE600] mb-1">
+                {t.createTournament.categoryLabel}
               </span>
-            </label>
+              <p className="text-xs text-[#B8C4E0] mb-2">{t.createTournament.categoryAdminHint}</p>
+              <div className="space-y-2">
+                {(
+                  [
+                    {
+                      value: 'university' as const,
+                      label: t.categories.university,
+                      desc: t.categories.universityDesc,
+                    },
+                    {
+                      value: 'inter_state' as const,
+                      label: t.categories.inter_state,
+                      desc: t.categories.inter_stateDesc,
+                    },
+                    {
+                      value: 'friendly' as const,
+                      label: t.categories.friendly,
+                      desc: t.categories.friendlyDesc,
+                    },
+                  ]
+                ).map((opt) => {
+                  const active = category === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setCategory(opt.value)}
+                      className={`w-full min-h-[52px] text-left p-3 rounded-xl border transition-colors ${
+                        active
+                          ? 'bg-[#FFE600]/15 border-[#FFE600] text-white'
+                          : 'bg-[#050B24]/85 border-white/[0.08] text-[#E2E8F0] hover:border-white/25'
+                      }`}
+                    >
+                      <div className="font-semibold text-sm">{opt.label}</div>
+                      <div className="text-xs text-[#B8C4E0] mt-0.5">{opt.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-xs text-[#B8C4E0] leading-relaxed">
+              {t.createTournament.categoryFriendlyHint}
+            </div>
           )}
 
           <div className="pt-2 flex gap-3">

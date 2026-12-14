@@ -46,7 +46,7 @@ import arenaSilhouettesMobile from './assets/images/arena_silhouettes_mobile_179
 type NavTab =
   | 'home'
   | 'tournaments'
-  | 'season1'
+  | 'seasons'
   | 'news'
   | 'players'
   | 'my_matches'
@@ -57,10 +57,10 @@ const REF_STORAGE_KEY = 'efoot_referrer_user_id';
 
 function getInitialRouteState(): {
   tournamentId: string | null;
-  isSeason1: boolean;
+  seasonNumber: number | null;
 } {
   if (typeof window === 'undefined') {
-    return { tournamentId: null, isSeason1: false };
+    return { tournamentId: null, seasonNumber: null };
   }
   const params = new URLSearchParams(window.location.search);
   const ref = params.get('ref');
@@ -73,9 +73,10 @@ function getInitialRouteState(): {
   }
   const tournoi = params.get('tournoi');
   const saison = params.get('saison');
+  const parsedSaison = saison && /^\d+$/.test(saison.trim()) ? Number(saison.trim()) : null;
   return {
     tournamentId: tournoi && tournoi.trim() ? tournoi.trim() : null,
-    isSeason1: saison === '1',
+    seasonNumber: parsedSaison && parsedSaison >= 1 ? parsedSaison : null,
   };
 }
 
@@ -99,9 +100,12 @@ function MainApp() {
   const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(
     initialRoute.tournamentId
   );
+  const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number | null>(
+    initialRoute.seasonNumber
+  );
   const [activeNav, setActiveNav] = useState<NavTab>(() => {
     if (initialRoute.tournamentId) return 'tournaments';
-    if (initialRoute.isSeason1) return 'season1';
+    if (initialRoute.seasonNumber !== null) return 'seasons';
     return 'home';
   });
   const [selectedPublicProfileUserId, setSelectedPublicProfileUserId] = useState<string | null>(
@@ -131,15 +135,15 @@ function MainApp() {
     if (activeNav === 'tournaments' && selectedTournamentId) {
       url.searchParams.set('tournoi', selectedTournamentId);
       url.searchParams.delete('saison');
-    } else if (activeNav === 'season1') {
-      url.searchParams.set('saison', '1');
+    } else if (activeNav === 'seasons') {
+      url.searchParams.set('saison', String(selectedSeasonNumber ?? 1));
       url.searchParams.delete('tournoi');
     } else {
       url.searchParams.delete('tournoi');
       url.searchParams.delete('saison');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [activeNav, selectedTournamentId]);
+  }, [activeNav, selectedTournamentId, selectedSeasonNumber]);
 
   const loadTournaments = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -335,14 +339,14 @@ function MainApp() {
             </button>
             <button
               type="button"
-              onClick={() => handleTabChange('season1')}
+              onClick={() => handleTabChange('seasons')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'season1' && !selectedPublicProfileStats
+                activeNav === 'seasons' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              {t.nav.season1}
+              {t.nav.seasons}
             </button>
             <button
               type="button"
@@ -461,9 +465,10 @@ function MainApp() {
               setActiveNav('tournaments');
               setSelectedTournamentId(id);
             }}
-            onOpenSeason1={() => {
+            onOpenSeason={(seasonNum) => {
               setSelectedPublicProfileUserId(null);
-              setActiveNav('season1');
+              if (seasonNum) setSelectedSeasonNumber(seasonNum);
+              setActiveNav('seasons');
             }}
             onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
           />
@@ -489,7 +494,7 @@ function MainApp() {
                 }}
                 onViewPlayers={() => setActiveNav('players')}
                 onViewNews={() => setActiveNav('news')}
-                onViewSeasonOne={() => setActiveNav('season1')}
+                onViewSeasonOne={() => setActiveNav('seasons')}
                 onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
                 onOpenCreate={handleOpenCreate}
                 onRefresh={loadTournaments}
@@ -525,6 +530,10 @@ function MainApp() {
                   setSelectedTournamentId(null);
                   setActiveNav('profile');
                 }}
+                onGoToProfile={() => {
+                  setSelectedTournamentId(null);
+                  setActiveNav('profile');
+                }}
                 onSelectPublicProfile={(uid) => {
                   loadLeaderboard();
                   setSelectedPublicProfileUserId(uid);
@@ -532,8 +541,13 @@ function MainApp() {
               />
             )}
 
-            {activeNav === 'season1' && (
-              <SeasonOneView onRequireAuth={() => handleTabChange('profile')} />
+            {activeNav === 'seasons' && (
+              <SeasonOneView
+                initialSeasonNumber={selectedSeasonNumber}
+                onSeasonNumberChange={(num) => setSelectedSeasonNumber(num)}
+                onRequireAuth={() => handleTabChange('profile')}
+                onGoToProfile={() => handleTabChange('profile')}
+              />
             )}
 
             {activeNav === 'news' && (
@@ -546,7 +560,7 @@ function MainApp() {
 
             {activeNav === 'players' && (
               <PlayersDirectoryView
-                playersStats={globalPlayersStats}
+                leaderboardBundle={leaderboardBundle}
                 loading={loadingLeaderboard && !leaderboardBundle}
                 onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
               />
@@ -630,16 +644,16 @@ function MainApp() {
 
         <button
           type="button"
-          onClick={() => handleTabChange('season1')}
+          onClick={() => handleTabChange('seasons')}
           className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
-            activeNav === 'season1' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+            activeNav === 'seasons' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
-          {activeNav === 'season1' && (
+          {activeNav === 'seasons' && (
             <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
           <Award className="w-[18px] h-[18px]" />
-          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.season1}</span>
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.seasons}</span>
         </button>
 
         <button

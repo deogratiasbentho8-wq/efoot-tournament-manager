@@ -15,6 +15,8 @@ export type FormResult = 'V' | 'N' | 'D';
 
 export type NewsCategory = 'update' | 'new_players' | 'event' | 'maintenance';
 export type SeasonStatus = 'registration' | 'ongoing' | 'finished';
+export type CompetitionCategory = 'university' | 'inter_state' | 'friendly';
+export type SeasonCategory = 'university' | 'inter_state';
 
 export interface Profile {
   id: string;
@@ -22,6 +24,7 @@ export interface Profile {
   avatar_url: string | null;
   city?: string | null;
   university?: string | null;
+  country?: string | null;
   is_banned?: boolean;
   banned_reason?: string | null;
   banned_at?: string | null;
@@ -41,6 +44,7 @@ export interface Tournament {
   reward_text?: string | null;
   registration_mode?: RegistrationMode;
   is_official?: boolean;
+  competition_category?: CompetitionCategory;
 }
 
 export interface TournamentRoundDeadline {
@@ -155,6 +159,7 @@ export interface Season {
   slug: string;
   season_number: number;
   title: string;
+  competition_category?: SeasonCategory;
   status: SeasonStatus;
   min_players: number;
   max_players: number;
@@ -177,6 +182,7 @@ export interface SeasonPlayer {
   team_name: string;
   city: string;
   university: string;
+  country?: string | null;
   registration_status: RegistrationStatus;
   created_at?: string;
 }

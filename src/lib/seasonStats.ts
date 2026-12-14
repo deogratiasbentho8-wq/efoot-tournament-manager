@@ -34,6 +34,7 @@ export interface SeasonPalmares {
   third: SeasonPlayerStanding | null;
   bestCity: SeasonGroupStanding | null;
   bestUniversity: SeasonGroupStanding | null;
+  bestCountry: SeasonGroupStanding | null;
 }
 
 export function computeSeasonPlayerStandings(
@@ -140,7 +141,7 @@ export function computeSeasonPlayerStandings(
 
 export function computeGroupRankings(
   standings: SeasonPlayerStanding[],
-  field: 'city' | 'university'
+  field: 'city' | 'university' | 'country'
 ): SeasonGroupStanding[] {
   const groups = new Map<
     string,
@@ -158,9 +159,15 @@ export function computeGroupRankings(
   >();
 
   standings.forEach((row) => {
-    const raw = (field === 'city' ? row.player.city : row.player.university).trim();
+    const raw = (
+      field === 'city'
+        ? row.player.city
+        : field === 'university'
+        ? row.player.university
+        : row.player.country ?? ''
+    ).trim();
     if (!raw) return;
-    const key = raw.toLowerCase();
+    const key = field === 'country' ? raw.toUpperCase() : raw.toLowerCase();
     const existing = groups.get(key) ?? {
       name: raw,
       playersCount: 0,
@@ -204,7 +211,8 @@ export function resolveSeasonPalmares(
   season: Season | null,
   standings: SeasonPlayerStanding[],
   cityRankings: SeasonGroupStanding[],
-  universityRankings: SeasonGroupStanding[]
+  universityRankings: SeasonGroupStanding[],
+  countryRankings: SeasonGroupStanding[] = []
 ): SeasonPalmares {
   const byId = new Map(standings.map((s) => [s.player.id, s]));
 
@@ -227,5 +235,6 @@ export function resolveSeasonPalmares(
     third,
     bestCity: cityRankings[0] ?? null,
     bestUniversity: universityRankings[0] ?? null,
+    bestCountry: countryRankings[0] ?? null,
   };
 }

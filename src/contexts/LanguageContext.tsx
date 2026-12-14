@@ -58,6 +58,15 @@ export function translateErrorMessage(
   if (raw.includes('Score valide et capture de preuve obligatoires')) {
     return t.errors.screenshotRequired;
   }
+  if (raw.includes('Une université doit être renseignée')) {
+    return t.errors.universityRequiredProfile;
+  }
+  if (raw.includes('Un pays doit être renseigné')) {
+    return t.errors.countryRequiredProfile;
+  }
+  if (raw.includes('catégorie') && raw.includes('super administrateur')) {
+    return t.errors.superAdminOnlyCategory;
+  }
   if (raw.includes('Seul le super administrateur peut')) {
     return t.errors.superAdminOnlyOfficial;
   }

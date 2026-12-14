@@ -7,15 +7,51 @@ import {
   resolveSeasonPalmares,
 } from './seasonStats';
 import type {
+  CompetitionCategory,
   FormResult,
   Match,
   Player,
   Profile,
   Season,
+  SeasonCategory,
   SeasonMatch,
   SeasonPlayer,
   Tournament,
 } from '../types/database';
+
+export function getTournamentCategory(
+  tournament: Pick<Tournament, 'competition_category'>
+): CompetitionCategory {
+  if (
+    tournament.competition_category === 'university' ||
+    tournament.competition_category === 'inter_state' ||
+    tournament.competition_category === 'friendly'
+  ) {
+    return tournament.competition_category;
+  }
+  return 'friendly';
+}
+
+export function getSeasonCategory(season: Pick<Season, 'competition_category'>): SeasonCategory {
+  return season.competition_category === 'inter_state' ? 'inter_state' : 'university';
+}
+
+export interface OrganizationStanding {
+  rank: number;
+  key: string;
+  name: string;
+  playersCount: number;
+  competitionsCount: number;
+  titles: number;
+  mj: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  pts: number;
+}
 
 export const PODIUM_POINTS = {
   FIRST: 50,
@@ -30,6 +66,7 @@ export interface PlayerTournamentHistoryItem {
   pointsEarned: number;
   isOfficial: boolean;
   isSeason?: boolean;
+  seasonNumber?: number;
   matchesPlayed: number;
   wins: number;
   draws: number;
@@ -271,7 +308,8 @@ export function computeGlobalLeaderboard(
     seasonPlayers?: SeasonPlayer[];
     seasonMatches?: SeasonMatch[];
   },
-  lang: Language = 'fr'
+  lang: Language = 'fr',
+  categoryFilter: 'all' | CompetitionCategory = 'all'
 ): GlobalPlayerStats[] {
   const {
     profiles,
@@ -290,10 +328,15 @@ export function computeGlobalLeaderboard(
   const playersById = new Map<string, Player>();
   players.forEach((p) => playersById.set(p.id, p));
 
+  const filteredTournaments =
+    categoryFilter === 'all'
+      ? tournaments
+      : tournaments.filter((t) => getTournamentCategory(t) === categoryFilter);
+
   const tournamentsMap = new Map<string, Tournament>();
   const maxKoRoundByTournament = new Map<string, number>();
 
-  tournaments.forEach((t) => {
+  filteredTournaments.forEach((t) => {
     tournamentsMap.set(t.id, t);
     const koRounds = matches
       .filter(
@@ -306,14 +349,21 @@ export function computeGlobalLeaderboard(
   });
 
   const podiumsByTournament = new Map<string, Map<string, 1 | 2 | 3>>();
-  tournaments.forEach((t) => {
-    if (t.status === 'finished' && Boolean(t.is_official)) {
+  filteredTournaments.forEach((t) => {
+    const cat = getTournamentCategory(t);
+    if (t.status === 'finished' && cat !== 'friendly') {
       podiumsByTournament.set(t.id, computeTournamentPodium(t, players, matches));
     }
   });
 
-  // Saison 1 officielle : préparation des classements & podiums
-  const officialSeasons = seasons.filter((s) => s.season_number === 1 || s.slug === 'saison-1');
+  // Saisons officielles (toutes les éditions correspondant au filtre)
+  const officialSeasons =
+    categoryFilter === 'friendly'
+      ? []
+      : seasons.filter((s) => {
+          if (categoryFilter === 'all') return true;
+          return getSeasonCategory(s) === categoryFilter;
+        });
   const seasonPlayersById = new Map<string, SeasonPlayer>();
   seasonPlayers.forEach((sp) => seasonPlayersById.set(sp.id, sp));
 
@@ -333,12 +383,20 @@ export function computeGlobalLeaderboard(
     );
     const sMatches = seasonMatches.filter((sm) => sm.season_id === season.id);
     const podium = new Map<string, 1 | 2 | 3>();
+    const sCategory = getSeasonCategory(season);
 
     if (season.status === 'finished') {
       const sStandings = computeSeasonPlayerStandings(sPlayers, sMatches);
       const cityRankings = computeGroupRankings(sStandings, 'city');
       const uniRankings = computeGroupRankings(sStandings, 'university');
-      const palmares = resolveSeasonPalmares(season, sStandings, cityRankings, uniRankings);
+      const countryRankings = computeGroupRankings(sStandings, 'country');
+      const palmares = resolveSeasonPalmares(
+        season,
+        sStandings,
+        cityRankings,
+        uniRankings,
+        countryRankings
+      );
       if (palmares.champion) podium.set(palmares.champion.player.id, 1);
       if (palmares.runnerUp) podium.set(palmares.runnerUp.player.id, 2);
       if (palmares.third) podium.set(palmares.third.player.id, 3);
@@ -346,7 +404,7 @@ export function computeGlobalLeaderboard(
 
     const syntheticTournament: Tournament = {
       id: `season-${season.id}`,
-      name: season.title || dict.season.title,
+      name: season.title || `${dict.season.title} ${season.season_number}`,
       format: 'league',
       status:
         season.status === 'finished'
@@ -357,6 +415,7 @@ export function computeGlobalLeaderboard(
       max_players: season.max_players,
       created_by: season.created_by ?? '',
       created_at: season.started_at || season.created_at || new Date().toISOString(),
+      competition_category: sCategory,
       is_official: true,
     };
 
@@ -463,7 +522,7 @@ export function computeGlobalLeaderboard(
       totalDraws += tDraws;
       totalLosses += tLosses;
 
-      const isOfficialTournament = Boolean(tournament.is_official);
+      const isOfficialTournament = getTournamentCategory(tournament) !== 'friendly';
       const podium = podiumsByTournament.get(tournament.id);
       const placement = isOfficialTournament ? (podium?.get(playerRow.id) ?? null) : null;
       let pointsEarned = 0;
@@ -617,6 +676,7 @@ export function computeGlobalLeaderboard(
         pointsEarned,
         isOfficial: true,
         isSeason: true,
+        seasonNumber: meta.season.season_number,
         matchesPlayed: sPlayed,
         wins: sWins,
         draws: sDraws,
@@ -673,16 +733,288 @@ export function computeGlobalLeaderboard(
     };
   });
 
-  list.sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    if (b.titles !== a.titles) return b.titles - a.titles;
+  const filteredList =
+    categoryFilter === 'all'
+      ? list
+      : list.filter((entry) => {
+          if (entry.tournamentsPlayed > 0) return true;
+          if (categoryFilter === 'university') return Boolean(entry.profile.university?.trim());
+          if (categoryFilter === 'inter_state') return Boolean(entry.profile.country?.trim());
+          return false;
+        });
+
+  filteredList.sort((a, b) => {
+    if (categoryFilter !== 'friendly') {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.titles !== a.titles) return b.titles - a.titles;
+    }
     if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff;
+    if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
     return a.profile.pseudo.localeCompare(b.profile.pseudo);
   });
 
-  list.forEach((item, idx) => {
+  filteredList.forEach((item, idx) => {
     item.rank = idx + 1;
   });
 
-  return list;
+  return filteredList;
+}
+
+export function computeOrganizationRankings(
+  input: {
+    profiles: Profile[];
+    tournaments: Tournament[];
+    players: Player[];
+    matches: Match[];
+    seasons?: Season[];
+    seasonPlayers?: SeasonPlayer[];
+    seasonMatches?: SeasonMatch[];
+  },
+  category: SeasonCategory
+): OrganizationStanding[] {
+  const {
+    profiles,
+    tournaments,
+    players,
+    matches,
+    seasons = [],
+    seasonPlayers = [],
+    seasonMatches = [],
+  } = input;
+
+  const profilesById = new Map(profiles.map((p) => [p.id, p]));
+  const playersById = new Map(players.map((p) => [p.id, p]));
+  const seasonPlayersById = new Map(seasonPlayers.map((sp) => [sp.id, sp]));
+
+  type OrgAccum = {
+    key: string;
+    name: string;
+    playerKeys: Set<string>;
+    competitionIds: Set<string>;
+    titles: number;
+    mj: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    gf: number;
+    ga: number;
+    pts: number;
+  };
+
+  const orgMap = new Map<string, OrgAccum>();
+
+  const ensureOrg = (rawName: string | null | undefined): OrgAccum | null => {
+    const trimmed = rawName?.trim();
+    if (!trimmed) return null;
+    const key = category === 'inter_state' ? trimmed.toUpperCase() : trimmed.toLowerCase();
+    let entry = orgMap.get(key);
+    if (!entry) {
+      entry = {
+        key,
+        name: category === 'inter_state' ? key : trimmed,
+        playerKeys: new Set<string>(),
+        competitionIds: new Set<string>(),
+        titles: 0,
+        mj: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        gf: 0,
+        ga: 0,
+        pts: 0,
+      };
+      orgMap.set(key, entry);
+    }
+    return entry;
+  };
+
+  const getPlayerOrgName = (userId: string | null, fallbackName?: string | null): string | null => {
+    const prof = userId ? profilesById.get(userId) : undefined;
+    if (category === 'university') {
+      return prof?.university?.trim() || fallbackName?.trim() || null;
+    }
+    return prof?.country?.trim() || fallbackName?.trim() || null;
+  };
+
+  // 1. Tournois officiels de cette catégorie
+  const catTournaments = tournaments.filter((t) => getTournamentCategory(t) === category);
+  const catTournamentsById = new Map(catTournaments.map((t) => [t.id, t]));
+
+  catTournaments.forEach((t) => {
+    const tPlayers = players.filter(
+      (p) => p.tournament_id === t.id && (!p.registration_status || p.registration_status === 'approved')
+    );
+    tPlayers.forEach((p) => {
+      const org = ensureOrg(getPlayerOrgName(p.user_id));
+      if (!org) return;
+      org.playerKeys.add(p.user_id || p.id);
+      org.competitionIds.add(t.id);
+    });
+
+    if (t.status === 'finished') {
+      const podium = computeTournamentPodium(t, players, matches);
+      podium.forEach((place, playerId) => {
+        if (place !== 1) return;
+        const p = playersById.get(playerId);
+        if (!p) return;
+        const org = ensureOrg(getPlayerOrgName(p.user_id));
+        if (org) org.titles += 1;
+      });
+    }
+  });
+
+  matches.forEach((m) => {
+    const t = catTournamentsById.get(m.tournament_id);
+    if (!t || m.status !== 'finished' || m.score1 === null || m.score2 === null) return;
+    if (!m.player1_id || !m.player2_id) return;
+
+    const p1 = playersById.get(m.player1_id);
+    const p2 = playersById.get(m.player2_id);
+    const o1 = p1 ? ensureOrg(getPlayerOrgName(p1.user_id)) : null;
+    const o2 = p2 ? ensureOrg(getPlayerOrgName(p2.user_id)) : null;
+
+    if (o1) {
+      o1.mj += 1;
+      o1.gf += m.score1;
+      o1.ga += m.score2;
+      if (m.score1 > m.score2) {
+        o1.wins += 1;
+        o1.pts += 3;
+      } else if (m.score1 === m.score2) {
+        o1.draws += 1;
+        o1.pts += 1;
+      } else {
+        o1.losses += 1;
+      }
+    }
+
+    if (o2) {
+      o2.mj += 1;
+      o2.gf += m.score2;
+      o2.ga += m.score1;
+      if (m.score2 > m.score1) {
+        o2.wins += 1;
+        o2.pts += 3;
+      } else if (m.score1 === m.score2) {
+        o2.draws += 1;
+        o2.pts += 1;
+      } else {
+        o2.losses += 1;
+      }
+    }
+  });
+
+  // 2. Saisons officielles de cette catégorie
+  const catSeasons = seasons.filter((s) => getSeasonCategory(s) === category);
+  const catSeasonsById = new Map(catSeasons.map((s) => [s.id, s]));
+
+  catSeasons.forEach((s) => {
+    const sPlayers = seasonPlayers.filter(
+      (sp) => sp.season_id === s.id && sp.registration_status === 'approved'
+    );
+    sPlayers.forEach((sp) => {
+      const fallback = category === 'university' ? sp.university : sp.country;
+      const org = ensureOrg(getPlayerOrgName(sp.user_id, fallback));
+      if (!org) return;
+      org.playerKeys.add(sp.user_id || sp.id);
+      org.competitionIds.add(`season-${s.id}`);
+    });
+
+    if (s.status === 'finished') {
+      const sMatches = seasonMatches.filter((sm) => sm.season_id === s.id);
+      const sStandings = computeSeasonPlayerStandings(sPlayers, sMatches);
+      const champId = s.champion_player_id ?? sStandings[0]?.player.id ?? null;
+      if (champId) {
+        const champPlayer = seasonPlayersById.get(champId);
+        if (champPlayer) {
+          const fallback = category === 'university' ? champPlayer.university : champPlayer.country;
+          const org = ensureOrg(getPlayerOrgName(champPlayer.user_id, fallback));
+          if (org) org.titles += 1;
+        }
+      }
+    }
+  });
+
+  seasonMatches.forEach((sm) => {
+    const s = catSeasonsById.get(sm.season_id);
+    if (!s || sm.status !== 'finished' || sm.score1 === null || sm.score2 === null) return;
+    const sp1 = seasonPlayersById.get(sm.player1_id);
+    const sp2 = seasonPlayersById.get(sm.player2_id);
+
+    const o1 = sp1
+      ? ensureOrg(
+          getPlayerOrgName(sp1.user_id, category === 'university' ? sp1.university : sp1.country)
+        )
+      : null;
+    const o2 = sp2
+      ? ensureOrg(
+          getPlayerOrgName(sp2.user_id, category === 'university' ? sp2.university : sp2.country)
+        )
+      : null;
+
+    if (o1) {
+      o1.mj += 1;
+      o1.gf += sm.score1;
+      o1.ga += sm.score2;
+      if (sm.score1 > sm.score2) {
+        o1.wins += 1;
+        o1.pts += 3;
+      } else if (sm.score1 === sm.score2) {
+        o1.draws += 1;
+        o1.pts += 1;
+      } else {
+        o1.losses += 1;
+      }
+    }
+
+    if (o2) {
+      o2.mj += 1;
+      o2.gf += sm.score2;
+      o2.ga += sm.score1;
+      if (sm.score2 > sm.score1) {
+        o2.wins += 1;
+        o2.pts += 3;
+      } else if (sm.score1 === sm.score2) {
+        o2.draws += 1;
+        o2.pts += 1;
+      } else {
+        o2.losses += 1;
+      }
+    }
+  });
+
+  const standings: OrganizationStanding[] = Array.from(orgMap.values())
+    .filter((entry) => entry.mj > 0 || entry.titles > 0 || entry.playerKeys.size > 0)
+    .map((entry) => ({
+      rank: 0,
+      key: entry.key,
+      name: entry.name,
+      playersCount: entry.playerKeys.size,
+      competitionsCount: entry.competitionIds.size,
+      titles: entry.titles,
+      mj: entry.mj,
+      wins: entry.wins,
+      draws: entry.draws,
+      losses: entry.losses,
+      gf: entry.gf,
+      ga: entry.ga,
+      gd: entry.gf - entry.ga,
+      pts: entry.pts,
+    }));
+
+  standings.sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    if (b.titles !== a.titles) return b.titles - a.titles;
+    if (b.gd !== a.gd) return b.gd - a.gd;
+    if (b.gf !== a.gf) return b.gf - a.gf;
+    if (b.playersCount !== a.playersCount) return b.playersCount - a.playersCount;
+    return a.name.localeCompare(b.name);
+  });
+
+  standings.forEach((row, idx) => {
+    row.rank = idx + 1;
+  });
+
+  return standings;
 }

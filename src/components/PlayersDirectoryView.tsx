@@ -1,26 +1,44 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, LayoutGrid, Search, Trophy } from 'lucide-react';
+import { Building2, ChevronRight, Globe, LayoutGrid, Search, Trophy } from 'lucide-react';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
-import { PODIUM_POINTS, type GlobalPlayerStats } from '../lib/leaderboard';
+import { getCountryLabel } from '../lib/countries';
+import {
+  computeGlobalLeaderboard,
+  computeOrganizationRankings,
+  PODIUM_POINTS,
+} from '../lib/leaderboard';
+import type { AdminDashboardData } from '../lib/tournamentApi';
+import type { CompetitionCategory } from '../types/database';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
 
 interface PlayersDirectoryViewProps {
-  playersStats: GlobalPlayerStats[];
+  leaderboardBundle: AdminDashboardData | null;
   loading: boolean;
   onSelectProfile: (userId: string) => void;
 }
 
-type PlayersSubTab = 'cards' | 'leaderboard';
+type PlayersSubTab = 'leaderboard' | 'cards' | 'organizations';
 
 export function PlayersDirectoryView({
-  playersStats,
+  leaderboardBundle,
   loading,
   onSelectProfile,
 }: PlayersDirectoryViewProps) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
+  const [categoryTab, setCategoryTab] = useState<CompetitionCategory>('university');
+  const [subTab, setSubTab] = useState<PlayersSubTab>('leaderboard');
   const [query, setQuery] = useState('');
-  const [subTab, setSubTab] = useState<PlayersSubTab>('cards');
+
+  const playersStats = useMemo(() => {
+    if (!leaderboardBundle) return [];
+    return computeGlobalLeaderboard(leaderboardBundle, lang, categoryTab);
+  }, [leaderboardBundle, lang, categoryTab]);
+
+  const orgRankings = useMemo(() => {
+    if (!leaderboardBundle || categoryTab === 'friendly') return [];
+    return computeOrganizationRankings(leaderboardBundle, categoryTab);
+  }, [leaderboardBundle, categoryTab]);
 
   const pseudoCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -31,11 +49,45 @@ export function PlayersDirectoryView({
     return counts;
   }, [playersStats]);
 
-  const filtered = useMemo(() => {
+  const filteredPlayers = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return playersStats;
-    return playersStats.filter((item) => item.profile.pseudo.toLowerCase().includes(q));
-  }, [playersStats, query]);
+    return playersStats.filter((item) => {
+      const pseudoMatch = item.profile.pseudo.toLowerCase().includes(q);
+      const uniMatch = item.profile.university?.toLowerCase().includes(q) ?? false;
+      const countryLabel = item.profile.country
+        ? getCountryLabel(item.profile.country, lang).toLowerCase()
+        : '';
+      const countryMatch = countryLabel.includes(q);
+      return pseudoMatch || uniMatch || countryMatch;
+    });
+  }, [playersStats, query, lang]);
+
+  const filteredOrgs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return orgRankings;
+    return orgRankings.filter((org) => {
+      const displayName =
+        categoryTab === 'inter_state' ? getCountryLabel(org.name, lang) : org.name;
+      return displayName.toLowerCase().includes(q);
+    });
+  }, [orgRankings, query, categoryTab, lang]);
+
+  const handleCategoryChange = (next: CompetitionCategory) => {
+    setCategoryTab(next);
+    if (next === 'friendly' && subTab === 'organizations') {
+      setSubTab('leaderboard');
+    }
+  };
+
+  const emptyPlayersMessage =
+    categoryTab === 'university'
+      ? t.players.noUniversityPlayers
+      : categoryTab === 'inter_state'
+      ? t.players.noInterStatePlayers
+      : t.players.noFriendlyPlayers;
+
+  const isFriendly = categoryTab === 'friendly';
 
   return (
     <div className="space-y-5 animate-enter">
@@ -53,6 +105,36 @@ export function PlayersDirectoryView({
         <p className="text-xs text-[#FFE600]/90 mt-1">{t.players.officialOnlyHint}</p>
       </div>
 
+      {/* Onglets Catégorie : Universitaire | Inter-États | Amicaux */}
+      <div className="grid grid-cols-3 gap-1 p-1 hud-card rounded-xl">
+        {(
+          [
+            { id: 'university' as const, label: t.players.tabUniversity },
+            { id: 'inter_state' as const, label: t.players.tabInterState },
+            { id: 'friendly' as const, label: t.players.tabFriendly },
+          ]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => handleCategoryChange(tab.id)}
+            className={`min-h-[48px] px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+              categoryTab === tab.id
+                ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
+                : 'text-[#B8C4E0] hover:text-white'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {isFriendly && (
+        <div className="hud-card rounded-2xl p-3.5 border-white/15 text-xs sm:text-sm text-[#CBD5E1]">
+          {t.players.friendlyZeroPtsNotice}
+        </div>
+      )}
+
       <div className="relative">
         <Search className="w-4 h-4 text-[#94A3B8] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
@@ -65,31 +147,63 @@ export function PlayersDirectoryView({
         />
       </div>
 
-      <div className="grid grid-cols-2 sm:inline-grid gap-1 p-1 hud-card rounded-xl">
-        <button
-          type="button"
-          onClick={() => setSubTab('cards')}
-          className={`min-h-[48px] px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-            subTab === 'cards'
-              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
-              : 'text-[#B8C4E0] hover:text-white'
+      {/* Sous-onglets : Classement joueurs | Fiches joueurs | Classement Universités / Pays */}
+      <div className="hud-card rounded-xl p-1 overflow-x-auto no-scrollbar">
+        <div
+          className={`flex sm:inline-grid gap-1 min-w-max sm:min-w-0 ${
+            isFriendly ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
           }`}
         >
-          <LayoutGrid className="w-4 h-4" />
-          <span>{interpolate(t.players.tabCards, { count: playersStats.length })}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('leaderboard')}
-          className={`min-h-[48px] px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-            subTab === 'leaderboard'
-              ? 'bg-[#FFE600] text-[#050B24] font-bold shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)]'
-              : 'text-[#B8C4E0] hover:text-white'
-          }`}
-        >
-          <Trophy className="w-4 h-4" />
-          <span>{t.players.tabLeaderboard}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('leaderboard')}
+            className={`min-h-[44px] px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+              subTab === 'leaderboard'
+                ? 'bg-white/15 text-white font-bold border border-white/20'
+                : 'text-[#B8C4E0] hover:text-white'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            <span>{t.players.subTabPlayers}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('cards')}
+            className={`min-h-[44px] px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+              subTab === 'cards'
+                ? 'bg-white/15 text-white font-bold border border-white/20'
+                : 'text-[#B8C4E0] hover:text-white'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            <span>{interpolate(t.players.subTabCards, { count: playersStats.length })}</span>
+          </button>
+
+          {!isFriendly && (
+            <button
+              type="button"
+              onClick={() => setSubTab('organizations')}
+              className={`min-h-[44px] px-4 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                subTab === 'organizations'
+                  ? 'bg-white/15 text-white font-bold border border-white/20'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {categoryTab === 'university' ? (
+                <>
+                  <Building2 className="w-4 h-4" />
+                  <span>{t.players.subTabUniversities}</span>
+                </>
+              ) : (
+                <>
+                  <Globe className="w-4 h-4" />
+                  <span>{t.players.subTabCountries}</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -98,18 +212,98 @@ export function PlayersDirectoryView({
             <div key={i} className="h-44 rounded-2xl hud-card animate-pulse" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : subTab === 'organizations' && !isFriendly ? (
+        filteredOrgs.length === 0 ? (
+          <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+            {query.trim()
+              ? interpolate(t.players.noSearchResult, { query })
+              : categoryTab === 'university'
+              ? t.players.noUniversityRankings
+              : t.players.noCountryRankings}
+          </div>
+        ) : (
+          <div className="hud-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-[#050B24]/60 text-[11px] font-semibold text-[#94A3B8]">
+                    <th className="py-3 pl-4 pr-2 w-12 text-center">#</th>
+                    <th className="py-3 px-2">
+                      {categoryTab === 'university'
+                        ? t.players.colUniversity
+                        : t.players.colCountry}
+                    </th>
+                    <th className="py-3 px-2 text-center w-20">{t.players.colPlayers}</th>
+                    <th className="py-3 px-2 text-center w-16">{t.common.matchesShort}</th>
+                    <th className="py-3 px-2 text-center w-24">{t.players.recordLabel}</th>
+                    <th className="py-3 px-2 text-center w-16">{t.common.goalDiffShort}</th>
+                    <th className="py-3 px-2 text-center w-16">{t.players.tableTitles}</th>
+                    <th className="py-3 pl-2 pr-4 text-right w-24 text-white">
+                      {t.players.tablePoints}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {filteredOrgs.map((org) => {
+                    const isTop3 = org.rank <= 3 && org.pts > 0;
+                    const displayName =
+                      categoryTab === 'inter_state' ? getCountryLabel(org.name, lang) : org.name;
+                    return (
+                      <tr key={org.key} className="hover:bg-white/[0.03] transition-colors">
+                        <td className="py-3 pl-4 pr-2 text-center">
+                          <span
+                            className={`font-mono-num text-xs font-bold inline-flex items-center justify-center w-7 h-7 rounded-md ${
+                              org.rank === 1 && isTop3
+                                ? 'bg-[#FFE600]/20 text-[#FFE600] border border-[#FFE600]/40'
+                                : org.rank === 2 && isTop3
+                                ? 'bg-white/15 text-white border border-white/25'
+                                : org.rank === 3 && isTop3
+                                ? 'bg-[#CD7F32]/20 text-[#E59866] border border-[#CD7F32]/40'
+                                : 'text-[#94A3B8]'
+                            }`}
+                          >
+                            {org.rank}
+                          </span>
+                        </td>
+                        <td className="py-3 px-2 text-sm font-semibold text-white">
+                          {displayName}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono-num text-xs text-[#CBD5E1]">
+                          {org.playersCount}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono-num text-xs text-[#CBD5E1]">
+                          {org.mj}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono-num text-xs text-[#CBD5E1]">
+                          {org.wins}/{org.draws}/{org.losses}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono-num text-xs text-[#CBD5E1]">
+                          {org.gd >= 0 ? `+${org.gd}` : org.gd}
+                        </td>
+                        <td className="py-3 px-2 text-center font-mono-num text-xs font-bold text-[#FBBF24]">
+                          {org.titles}
+                        </td>
+                        <td className="py-3 pl-2 pr-4 text-right font-mono-num text-sm font-bold text-[#FFE600]">
+                          {org.pts}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : filteredPlayers.length === 0 ? (
         <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
-          {query.trim()
-            ? interpolate(t.players.noSearchResult, { query })
-            : t.players.noPlayersYet}
+          {query.trim() ? interpolate(t.players.noSearchResult, { query }) : emptyPlayersMessage}
         </div>
       ) : subTab === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filtered.map((item) => {
+          {filteredPlayers.map((item) => {
             const hasDuplicatePseudo =
               (pseudoCounts.get(item.profile.pseudo.trim().toLowerCase()) ?? 0) > 1;
-            const isTop3 = item.rank <= 3 && item.points > 0;
+            const isTop3 = !isFriendly && item.rank <= 3 && item.points > 0;
             const rankAccent =
               item.rank === 1 && isTop3
                 ? 'border-[#FFE600]/40 text-[#FFE600] bg-[#FFE600]/15'
@@ -118,6 +312,13 @@ export function PlayersDirectoryView({
                 : item.rank === 3 && isTop3
                 ? 'border-[#CD7F32]/45 text-[#E59866] bg-[#CD7F32]/15'
                 : 'border-white/10 text-[#94A3B8] bg-[#050B24]/70';
+
+            const affiliation =
+              categoryTab === 'university'
+                ? item.profile.university?.trim()
+                : categoryTab === 'inter_state' && item.profile.country
+                ? getCountryLabel(item.profile.country, lang)
+                : null;
 
             return (
               <button
@@ -142,7 +343,15 @@ export function PlayersDirectoryView({
                         <span className="font-mono-num text-[#FFE600] font-semibold">
                           {item.points} {t.common.pts}
                         </span>
-                        {item.titles > 0 && (
+                        {affiliation && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#CBD5E1] truncate max-w-[160px]">
+                              {affiliation}
+                            </span>
+                          </>
+                        )}
+                        {!isFriendly && item.titles > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-1 text-[#FBBF24] font-semibold font-mono-num">
@@ -232,23 +441,39 @@ export function PlayersDirectoryView({
       ) : (
         <div className="hud-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[600px]">
+            <table className="w-full text-left border-collapse min-w-[640px]">
               <thead>
                 <tr className="border-b border-white/[0.08] bg-[#050B24]/60 text-[11px] font-semibold text-[#94A3B8]">
                   <th className="py-3 pl-4 pr-2 w-12 text-center">#</th>
                   <th className="py-3 px-2">{t.players.tablePlayer}</th>
+                  {!isFriendly && (
+                    <th className="py-3 px-2">
+                      {categoryTab === 'university'
+                        ? t.players.universityLabel
+                        : t.players.countryLabel}
+                    </th>
+                  )}
                   <th className="py-3 px-2 text-center w-16">{t.common.matchesShort}</th>
                   <th className="py-3 px-2 text-center w-24">{t.players.recordLabel}</th>
                   <th className="py-3 px-2 text-center w-16">{t.common.winRateShort}</th>
-                  <th className="py-3 px-2 text-center w-16">{t.players.tableTitles}</th>
+                  {!isFriendly && (
+                    <th className="py-3 px-2 text-center w-16">{t.players.tableTitles}</th>
+                  )}
                   <th className="py-3 pl-2 pr-4 text-right w-24 text-white">
                     {t.players.tablePoints}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
-                {filtered.map((item) => {
-                  const isTop3 = item.rank <= 3 && item.points > 0;
+                {filteredPlayers.map((item) => {
+                  const isTop3 = !isFriendly && item.rank <= 3 && item.points > 0;
+                  const affiliation =
+                    categoryTab === 'university'
+                      ? item.profile.university?.trim() || '—'
+                      : item.profile.country
+                      ? getCountryLabel(item.profile.country, lang)
+                      : '—';
+
                   return (
                     <tr
                       key={item.profile.id}
@@ -287,6 +512,11 @@ export function PlayersDirectoryView({
                           </div>
                         </div>
                       </td>
+                      {!isFriendly && (
+                        <td className="py-3 px-2 text-xs text-[#CBD5E1] max-w-[180px] truncate">
+                          {affiliation}
+                        </td>
+                      )}
                       <td className="py-3 px-2 text-center font-mono-num text-xs text-[#CBD5E1]">
                         {item.matchesPlayed}
                       </td>
@@ -296,9 +526,11 @@ export function PlayersDirectoryView({
                       <td className="py-3 px-2 text-center font-mono-num text-xs text-[#34D399] font-semibold">
                         {item.winRate}%
                       </td>
-                      <td className="py-3 px-2 text-center font-mono-num text-xs font-bold text-[#FBBF24]">
-                        {item.titles}
-                      </td>
+                      {!isFriendly && (
+                        <td className="py-3 px-2 text-center font-mono-num text-xs font-bold text-[#FBBF24]">
+                          {item.titles}
+                        </td>
+                      )}
                       <td className="py-3 pl-2 pr-4 text-right font-mono-num text-sm font-bold text-[#FFE600]">
                         {item.points}
                       </td>

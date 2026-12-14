@@ -9,12 +9,14 @@ import {
 } from 'lucide-react';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
+  formatCompetitionCategory,
   formatFormLetter,
   formatTournamentDate,
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
-import type { GlobalPlayerStats } from '../lib/leaderboard';
+import { getCountryLabel } from '../lib/countries';
+import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
 import type { FormResult } from '../types/database';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
@@ -23,7 +25,7 @@ interface PublicProfileViewProps {
   stats: GlobalPlayerStats;
   onBack: () => void;
   onOpenTournament: (tournamentId: string) => void;
-  onOpenSeason1?: () => void;
+  onOpenSeason?: (seasonNumber?: number) => void;
   onSelectProfile?: (userId: string) => void;
 }
 
@@ -37,16 +39,20 @@ export function PublicProfileView({
   stats,
   onBack,
   onOpenTournament,
-  onOpenSeason1,
+  onOpenSeason,
   onSelectProfile,
 }: PublicProfileViewProps) {
   const { lang, t } = useTranslation();
   const { profile, history, matchHistory } = stats;
   const wonTournaments = history.filter((item) => item.placement === 1 && item.isOfficial);
 
-  const openEntryTarget = (tournamentId: string, isSeason?: boolean) => {
-    if (isSeason && onOpenSeason1) {
-      onOpenSeason1();
+  const openEntryTarget = (
+    tournamentId: string,
+    isSeason?: boolean,
+    seasonNumber?: number
+  ) => {
+    if (isSeason && onOpenSeason) {
+      onOpenSeason(seasonNumber);
     } else {
       onOpenTournament(tournamentId);
     }
@@ -92,6 +98,17 @@ export function PublicProfileView({
                   ? t.common.tournamentPlural
                   : t.common.tournamentSingular}
               </p>
+              {(profile.country || profile.university || profile.city) && (
+                <p className="text-xs text-[#CBD5E1] mt-1">
+                  {[
+                    profile.country ? getCountryLabel(profile.country, lang) : null,
+                    profile.city?.trim() || null,
+                    profile.university?.trim() || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -176,7 +193,7 @@ export function PublicProfileView({
               <button
                 key={`won-${item.tournament.id}-${item.player.id}`}
                 type="button"
-                onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
+                onClick={() => openEntryTarget(item.tournament.id, item.isSeason, item.seasonNumber)}
                 className="group w-full text-left hud-card border-[#FFE600]/30 hover:border-[#FFE600]/65 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -335,7 +352,7 @@ export function PublicProfileView({
               <button
                 key={`${item.tournament.id}-${item.player.id}`}
                 type="button"
-                onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
+                onClick={() => openEntryTarget(item.tournament.id, item.isSeason, item.seasonNumber)}
                 className="w-full text-left px-4 sm:px-5 py-3.5 min-h-[72px] hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
@@ -344,13 +361,15 @@ export function PublicProfileView({
                       {item.tournament.name}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                        item.isOfficial
-                          ? 'bg-[#FFE600]/15 text-[#FFE600] border border-[#FFE600]/35'
-                          : 'bg-white/5 text-[#94A3B8] border border-white/10'
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                        getTournamentCategory(item.tournament) === 'university'
+                          ? 'bg-[#38BDF8]/15 text-[#7DD3FC] border-[#38BDF8]/35'
+                          : getTournamentCategory(item.tournament) === 'inter_state'
+                          ? 'bg-[#A855F7]/15 text-[#D8B4FE] border-[#A855F7]/35'
+                          : 'bg-white/5 text-[#94A3B8] border-white/10'
                       }`}
                     >
-                      {item.isOfficial ? t.tournaments.officialBadge : t.tournaments.unofficialBadge}
+                      {formatCompetitionCategory(getTournamentCategory(item.tournament), lang)}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">

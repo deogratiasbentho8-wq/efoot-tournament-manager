@@ -4,6 +4,7 @@ import {
   generateTournamentMatches,
 } from './tournamentGenerator';
 import type {
+  CompetitionCategory,
   Match,
   Player,
   Profile,
@@ -50,7 +51,7 @@ export async function fetchProfiles(): Promise<Profile[]> {
 export async function updateMyProfile(
   userId: string,
   pseudo: string,
-  extra?: { city?: string; university?: string }
+  extra?: { city?: string; university?: string; country?: string }
 ): Promise<Profile> {
   const client = requireClient();
   const payload: Record<string, unknown> = {
@@ -62,6 +63,9 @@ export async function updateMyProfile(
   }
   if (extra && extra.university !== undefined) {
     payload.university = extra.university.trim() || null;
+  }
+  if (extra && extra.country !== undefined) {
+    payload.country = extra.country.trim() || null;
   }
 
   const { data, error } = await client
@@ -160,9 +164,11 @@ export async function createTournament(input: {
   start_date?: string | null;
   reward_text?: string | null;
   rules_text?: string | null;
+  competition_category?: CompetitionCategory;
   is_official?: boolean;
 }): Promise<Tournament> {
   const client = requireClient();
+  const category: CompetitionCategory = input.competition_category ?? 'friendly';
   const payload: Record<string, unknown> = {
     name: input.name.trim(),
     format: input.format,
@@ -173,10 +179,9 @@ export async function createTournament(input: {
     start_date: input.start_date ?? null,
     reward_text: input.reward_text ?? null,
     rules_text: input.rules_text ?? null,
+    competition_category: category,
+    is_official: category !== 'friendly',
   };
-  if (input.is_official === true) {
-    payload.is_official = true;
-  }
 
   const { data, error } = await client
     .from('tournaments')
@@ -188,20 +193,30 @@ export async function createTournament(input: {
   return data as Tournament;
 }
 
-export async function setTournamentOfficialStatus(
+export async function setTournamentCategory(
   tournamentId: string,
-  isOfficial: boolean
+  category: CompetitionCategory
 ): Promise<Tournament> {
   const client = requireClient();
   const { data, error } = await client
     .from('tournaments')
-    .update({ is_official: isOfficial })
+    .update({
+      competition_category: category,
+      is_official: category !== 'friendly',
+    })
     .eq('id', tournamentId)
     .select()
     .single();
 
   if (error) throw error;
   return data as Tournament;
+}
+
+export async function setTournamentOfficialStatus(
+  tournamentId: string,
+  isOfficial: boolean
+): Promise<Tournament> {
+  return setTournamentCategory(tournamentId, isOfficial ? 'university' : 'friendly');
 }
 
 export async function updateTournamentInfo(

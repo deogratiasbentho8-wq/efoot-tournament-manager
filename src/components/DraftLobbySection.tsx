@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Clock, Play, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import type { Player, Profile, Tournament } from '../types/database';
+import { getTournamentCategory } from '../lib/leaderboard';
 import {
   addPlayerToTournament,
   launchTournament,
@@ -67,6 +68,19 @@ export function DraftLobbySection({
     if (!pseudo.trim() || !teamName.trim()) {
       setError(t.errors.missingPseudoAndTeam);
       return;
+    }
+
+    const tCat = getTournamentCategory(tournament);
+    if (selectedUserId && tCat !== 'friendly') {
+      const selectedProf = profiles.find((p) => p.id === selectedUserId);
+      if (tCat === 'university' && !selectedProf?.university?.trim()) {
+        setError(t.errors.universityRequiredProfile);
+        return;
+      }
+      if (tCat === 'inter_state' && !selectedProf?.country?.trim()) {
+        setError(t.errors.countryRequiredProfile);
+        return;
+      }
     }
 
     setAdding(true);

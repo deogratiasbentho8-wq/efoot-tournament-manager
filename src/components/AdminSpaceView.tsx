@@ -19,10 +19,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail, SUPER_ADMIN_EMAIL } from '../lib/admin';
 import {
+  formatCompetitionCategory,
   formatMatchStatus,
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getTournamentCategory } from '../lib/leaderboard';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   banUserProfile,
@@ -30,11 +32,11 @@ import {
   fetchAdminDashboardData,
   finishTournament,
   reopenTournament,
-  setTournamentOfficialStatus,
+  setTournamentCategory,
   unbanUserProfile,
   type AdminDashboardData,
 } from '../lib/tournamentApi';
-import type { Match, Player, Tournament } from '../types/database';
+import type { CompetitionCategory, Match, Player, Tournament } from '../types/database';
 import { MatchScoreModal } from './MatchScoreModal';
 import { Avatar } from './ui/Avatar';
 
@@ -331,11 +333,11 @@ export function AdminSpaceView({
     }
   };
 
-  const handleToggleOfficialStatus = async (tr: Tournament) => {
+  const handleChangeCategory = async (tr: Tournament, nextCategory: CompetitionCategory) => {
     setBusyTournamentId(tr.id);
     setError(null);
     try {
-      await setTournamentOfficialStatus(tr.id, !Boolean(tr.is_official));
+      await setTournamentCategory(tr.id, nextCategory);
       await loadDashboard();
       onDataChanged();
     } catch (err) {
@@ -589,12 +591,18 @@ export function AdminSpaceView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-base font-bold text-white truncate">{tr.name}</h3>
-                          {tr.is_official && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[11px] font-bold uppercase tracking-wider text-[#FFE600]">
-                              <Award className="w-3 h-3" />
-                              <span>{t.tournaments.officialBadge}</span>
-                            </span>
-                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wider ${
+                              getTournamentCategory(tr) === 'university'
+                                ? 'bg-[#38BDF8]/15 border-[#38BDF8]/40 text-[#7DD3FC]'
+                                : getTournamentCategory(tr) === 'inter_state'
+                                ? 'bg-[#A855F7]/15 border-[#A855F7]/45 text-[#D8B4FE]'
+                                : 'bg-white/5 border-white/15 text-[#CBD5E1]'
+                            }`}
+                          >
+                            <Award className="w-3 h-3" />
+                            <span>{formatCompetitionCategory(getTournamentCategory(tr), lang)}</span>
+                          </span>
                         </div>
                         <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
                           {formatTournamentType(tr.format, lang)} ·{' '}
@@ -619,21 +627,19 @@ export function AdminSpaceView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
+                        <select
+                          aria-label={t.tournaments.categoryLabel}
                           disabled={isBusy}
-                          onClick={() => handleToggleOfficialStatus(tr)}
-                          className={`min-h-[48px] px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 ${
-                            tr.is_official
-                              ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600] hover:bg-[#FFE600]/25'
-                              : 'bg-[#050B24]/85 border-white/10 hover:border-[#FFE600]/40 text-[#CBD5E1]'
-                          }`}
+                          value={getTournamentCategory(tr)}
+                          onChange={(e) =>
+                            handleChangeCategory(tr, e.target.value as CompetitionCategory)
+                          }
+                          className="min-h-[48px] px-3 rounded-xl bg-[#050B24]/85 border border-[#FFE600]/35 text-xs font-semibold text-[#FFE600] focus:outline-none focus:border-[#FFE600] disabled:opacity-50"
                         >
-                          <Award className="w-3.5 h-3.5" />
-                          <span>
-                            {tr.is_official ? t.admin.unmarkOfficial : t.admin.markOfficial}
-                          </span>
-                        </button>
+                          <option value="university">{t.categories.university}</option>
+                          <option value="inter_state">{t.categories.inter_state}</option>
+                          <option value="friendly">{t.categories.friendly}</option>
+                        </select>
 
                         <button
                           type="button"

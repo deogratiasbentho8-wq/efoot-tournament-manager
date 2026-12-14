@@ -22,12 +22,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { hasTournamentAdminAccess, isSuperAdminEmail } from '../lib/admin';
 import {
+  formatCompetitionCategory,
   formatMatchRoundLabel,
   formatRegistrationMode,
   formatTournamentDate,
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getTournamentCategory } from '../lib/leaderboard';
 import {
   fetchProfiles,
   fetchTournamentDetail,
@@ -35,11 +37,11 @@ import {
   registerForTournament,
   removePlayerFromTournament,
   setRoundDeadline,
-  setTournamentOfficialStatus,
+  setTournamentCategory,
   updateTournamentInfo,
   type TournamentBundle,
 } from '../lib/tournamentApi';
-import type { Player, Profile, RegistrationMode } from '../types/database';
+import type { CompetitionCategory, Player, Profile, RegistrationMode } from '../types/database';
 import { BracketView } from './BracketView';
 import { DraftLobbySection } from './DraftLobbySection';
 import { MatchDetailView } from './MatchDetailView';
@@ -55,6 +57,7 @@ interface TournamentDetailViewProps {
   onBack: () => void;
   onTournamentUpdated?: () => void;
   onRequireAuth?: () => void;
+  onGoToProfile?: () => void;
   onSelectPublicProfile?: (userId: string) => void;
 }
 
@@ -76,6 +79,7 @@ export function TournamentDetailView({
   onBack,
   onTournamentUpdated,
   onRequireAuth,
+  onGoToProfile,
   onSelectPublicProfile,
 }: TournamentDetailViewProps) {
   const { user, profile } = useAuth();
@@ -90,7 +94,7 @@ export function TournamentDetailView({
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
-  const [togglingOfficial, setTogglingOfficial] = useState(false);
+  const [updatingCategory, setUpdatingCategory] = useState(false);
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -193,17 +197,17 @@ export function TournamentDetailView({
     }
   };
 
-  const handleToggleOfficial = async () => {
+  const handleChangeCategory = async (nextCategory: CompetitionCategory) => {
     if (!bundle) return;
-    setTogglingOfficial(true);
+    setUpdatingCategory(true);
     setError(null);
     try {
-      await setTournamentOfficialStatus(bundle.tournament.id, !Boolean(bundle.tournament.is_official));
+      await setTournamentCategory(bundle.tournament.id, nextCategory);
       await handleRefresh();
     } catch (err) {
       setError(translateErrorMessage(err, t, t.errors.actionFailed));
     } finally {
-      setTogglingOfficial(false);
+      setUpdatingCategory(false);
     }
   };
 
@@ -234,6 +238,16 @@ export function TournamentDetailView({
 
     if (profile?.is_banned) {
       setRegError(t.errors.accountBannedRegister);
+      return;
+    }
+
+    const category = getTournamentCategory(bundle.tournament);
+    if (category === 'university' && !profile?.university?.trim()) {
+      setRegError(t.errors.universityRequiredProfile);
+      return;
+    }
+    if (category === 'inter_state' && !profile?.country?.trim()) {
+      setRegError(t.errors.countryRequiredProfile);
       return;
     }
 
@@ -422,6 +436,11 @@ export function TournamentDetailView({
   const myPlayer = user ? players.find((p) => p.user_id === user.id) ?? null : null;
   const isFull = approvedPlayers.length >= tournament.max_players;
   const registrationMode = tournament.registration_mode ?? 'automatic';
+  const tournamentCategory = getTournamentCategory(tournament);
+  const missingUniversityForCategory =
+    tournamentCategory === 'university' && !profile?.university?.trim();
+  const missingCountryForCategory =
+    tournamentCategory === 'inter_state' && !profile?.country?.trim();
 
   const shareUrl =
     typeof window !== 'undefined'
@@ -530,17 +549,20 @@ export function TournamentDetailView({
               <span aria-hidden="true" className="text-[#94A3B8]">·</span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wider ${
-                  tournament.is_official
-                    ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600]'
+                  tournamentCategory === 'university'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8]/40 text-[#7DD3FC]'
+                    : tournamentCategory === 'inter_state'
+                    ? 'bg-[#A855F7]/15 border-[#A855F7]/45 text-[#D8B4FE]'
                     : 'bg-white/5 border-white/10 text-[#94A3B8]'
                 }`}
               >
                 <Award className="w-3 h-3" />
-                <span>
-                  {tournament.is_official
-                    ? t.tournaments.officialPointsActive
-                    : t.tournaments.unofficialNoPoints}
-                </span>
+                <span>{formatCompetitionCategory(tournamentCategory, lang)}</span>
+              </span>
+              <span className="text-[11px] text-[#94A3B8]">
+                {tournamentCategory !== 'friendly'
+                  ? t.tournaments.officialPointsActive
+                  : t.tournaments.unofficialNoPoints}
               </span>
             </div>
 
@@ -551,23 +573,17 @@ export function TournamentDetailView({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isSuperAdmin && (
-              <button
-                type="button"
-                disabled={togglingOfficial}
-                onClick={handleToggleOfficial}
-                className={`min-h-[48px] px-3.5 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50 ${
-                  tournament.is_official
-                    ? 'bg-[#FFE600]/15 border-[#FFE600]/45 text-[#FFE600] hover:bg-[#FFE600]/25'
-                    : 'bg-[#050B24]/80 hover:bg-[#0D1B4C] border-white/10 text-[#E2E8F0]'
-                }`}
+              <select
+                aria-label={t.tournaments.changeCategoryLabel}
+                disabled={updatingCategory}
+                value={tournamentCategory}
+                onChange={(e) => handleChangeCategory(e.target.value as CompetitionCategory)}
+                className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-[#FFE600]/40 text-xs sm:text-sm font-semibold text-[#FFE600] focus:outline-none focus:border-[#FFE600] disabled:opacity-50"
               >
-                <Award className="w-4 h-4" />
-                <span>
-                  {tournament.is_official
-                    ? t.tournaments.unmarkOfficialBtn
-                    : t.tournaments.markOfficialBtn}
-                </span>
-              </button>
+                <option value="university">{t.categories.university}</option>
+                <option value="inter_state">{t.categories.inter_state}</option>
+                <option value="friendly">{t.categories.friendly}</option>
+              </select>
             )}
             <button
               type="button"
@@ -749,6 +765,23 @@ export function TournamentDetailView({
                   current: approvedPlayers.length,
                   max: tournament.max_players,
                 })}
+              </div>
+            ) : missingUniversityForCategory || missingCountryForCategory ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FFE600]/10 rounded-xl p-3.5 border border-[#FFE600]/35">
+                <p className="text-xs sm:text-sm text-[#FFE600] font-medium">
+                  {missingUniversityForCategory
+                    ? t.tournaments.categoryRequiredUniversityBanner
+                    : t.tournaments.categoryRequiredCountryBanner}
+                </p>
+                {(onGoToProfile || onRequireAuth) && (
+                  <button
+                    type="button"
+                    onClick={onGoToProfile ?? onRequireAuth}
+                    className="min-h-[44px] px-4 rounded-xl hud-btn-primary text-[#050B24] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0"
+                  >
+                    {t.tournaments.completeProfileBtn}
+                  </button>
+                )}
               </div>
             ) : (
               <form onSubmit={handleRegister} className="space-y-3">

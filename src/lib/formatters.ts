@@ -1,6 +1,7 @@
 import { getDictionary, interpolate } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/types';
 import type {
+  CompetitionCategory,
   FormResult,
   Match,
   MatchStatus,
@@ -8,6 +9,16 @@ import type {
   TournamentFormat,
   TournamentStatus,
 } from '../types/database';
+
+export function formatCompetitionCategory(
+  category: CompetitionCategory | undefined | null,
+  lang: Language = 'fr'
+): string {
+  const t = getDictionary(lang);
+  if (category === 'university') return t.categories.university;
+  if (category === 'inter_state') return t.categories.inter_state;
+  return t.categories.friendly;
+}
 
 export function formatTournamentType(format: TournamentFormat, lang: Language = 'fr'): string {
   const t = getDictionary(lang);

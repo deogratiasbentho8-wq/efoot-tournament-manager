@@ -11,10 +11,11 @@ import {
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
   formatCalendarDate,
+  formatCompetitionCategory,
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
-import type { GlobalPlayerStats } from '../lib/leaderboard';
+import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
 import { sanitizeExternalHttpUrl } from '../lib/newsApi';
 import type { EfootballNewsItem, Tournament } from '../types/database';
 import { Avatar } from './ui/Avatar';
@@ -173,11 +174,17 @@ export function HomeView({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      {tr.is_official && (
-                        <span className="inline-block mb-1.5 px-2 py-0.5 rounded-md bg-[#FFE600]/15 border border-[#FFE600]/40 text-[10px] font-bold uppercase tracking-wider text-[#FFE600]">
-                          {t.tournaments.officialBadge}
-                        </span>
-                      )}
+                      <span
+                        className={`inline-block mb-1.5 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${
+                          getTournamentCategory(tr) === 'university'
+                            ? 'bg-[#38BDF8]/15 border-[#38BDF8]/40 text-[#7DD3FC]'
+                            : getTournamentCategory(tr) === 'inter_state'
+                            ? 'bg-[#A855F7]/15 border-[#A855F7]/45 text-[#D8B4FE]'
+                            : 'bg-white/5 border-white/15 text-[#CBD5E1]'
+                        }`}
+                      >
+                        {formatCompetitionCategory(getTournamentCategory(tr), lang)}
+                      </span>
                       <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wide text-white group-hover:text-[#FFE600] transition-colors line-clamp-2">
                         {tr.name}
                       </h3>
