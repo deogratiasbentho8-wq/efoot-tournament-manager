@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail, SUPER_ADMIN_EMAIL } from '../lib/admin';
 import {
   formatMatchStatus,
@@ -51,6 +52,7 @@ export function AdminSpaceView({
   onGoToProfile,
 }: AdminSpaceViewProps) {
   const { user, signOut } = useAuth();
+  const { lang, t } = useTranslation();
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function AdminSpaceView({
   const [busyTournamentId, setBusyTournamentId] = useState<string | null>(null);
   const [busyProfileId, setBusyProfileId] = useState<string | null>(null);
   const [banningProfileId, setBanningProfileId] = useState<string | null>(null);
-  const [banReasonInput, setBanReasonInput] = useState('Capture d’écran truquée');
+  const [banReasonInput, setBanReasonInput] = useState(t.matchDetail.defaultBanReason);
   const [selectedMatch, setSelectedMatch] = useState<{
     match: Match;
     tournament: Tournament;
@@ -67,7 +69,6 @@ export function AdminSpaceView({
     player2: Player | null;
   } | null>(null);
 
-  // Formulaire de connexion directe pour l'administrateur
   const [adminPassword, setAdminPassword] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authLoading, setAuthLoading] = useState(false);
@@ -87,11 +88,11 @@ export function AdminSpaceView({
       const res = await fetchAdminDashboardData();
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors du chargement admin.');
+      setError(translateErrorMessage(err, t, t.errors.adminLoadFailed));
     } finally {
       setLoading(false);
     }
-  }, [authorized]);
+  }, [authorized, t]);
 
   useEffect(() => {
     loadDashboard();
@@ -99,7 +100,7 @@ export function AdminSpaceView({
 
   const tournamentsMap = useMemo(() => {
     const map = new Map<string, Tournament>();
-    data?.tournaments.forEach((t) => map.set(t.id, t));
+    data?.tournaments.forEach((tr) => map.set(tr.id, tr));
     return map;
   }, [data]);
 
@@ -133,7 +134,7 @@ export function AdminSpaceView({
     setAuthInfo(null);
 
     if (!isSupabaseConfigured || !supabase) {
-      setAuthError('Supabase n’est pas encore configuré.');
+      setAuthError(t.errors.supabaseNotConfigured);
       return;
     }
 
@@ -159,21 +160,17 @@ export function AdminSpaceView({
         });
         if (err) throw err;
         if (!signUpData.session) {
-          setAuthInfo(
-            'Compte administrateur créé ! Validez le lien reçu sur deogratiasbentho8@gmail.com puis connectez-vous.'
-          );
+          setAuthInfo(interpolate(t.admin.adminCreatedCheckEmail, { email: SUPER_ADMIN_EMAIL }));
           setAuthMode('login');
         }
         setAdminPassword('');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur de connexion.';
+      const msg = err instanceof Error ? err.message : '';
       if (msg.includes('Invalid login credentials')) {
-        setAuthError(
-          'Mot de passe incorrect ou compte non encore créé avec cette adresse. Utilisez « Première connexion ? » ci-dessous si besoin.'
-        );
+        setAuthError(t.admin.signupLoginFailedHint);
       } else {
-        setAuthError(msg);
+        setAuthError(translateErrorMessage(err, t, t.errors.generic));
       }
     } finally {
       setAuthLoading(false);
@@ -189,17 +186,17 @@ export function AdminSpaceView({
           </div>
           <div>
             <h1 className="text-xl font-bold text-white uppercase tracking-wide">
-              Espace Administrateur
+              {t.admin.title}
             </h1>
             <p className="text-xs text-[#B8C4E0] mt-0.5">
-              Accès réservé à {SUPER_ADMIN_EMAIL}
+              {interpolate(t.admin.restrictedTo, { email: SUPER_ADMIN_EMAIL })}
             </p>
           </div>
         </div>
 
         {user && (
           <div className="p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-xs text-[#E2E8F0]">
-            Vous êtes actuellement connecté avec <span className="text-white font-semibold">{user.email}</span>. Connectez-vous avec votre e-mail administrateur ci-dessous.
+            {interpolate(t.admin.currentlySignedInAs, { email: user.email ?? '' })}
           </div>
         )}
 
@@ -211,10 +208,12 @@ export function AdminSpaceView({
               setAuthError(null);
             }}
             className={`min-h-[48px] rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
-              authMode === 'login' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
+              authMode === 'login'
+                ? 'bg-[#FFE600] text-[#050B24] font-bold'
+                : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
-            Connexion Admin
+            {t.admin.tabLogin}
           </button>
           <button
             type="button"
@@ -223,10 +222,12 @@ export function AdminSpaceView({
               setAuthError(null);
             }}
             className={`min-h-[48px] rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
-              authMode === 'signup' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
+              authMode === 'signup'
+                ? 'bg-[#FFE600] text-[#050B24] font-bold'
+                : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
-            Première connexion
+            {t.admin.tabFirstTime}
           </button>
         </div>
 
@@ -245,7 +246,7 @@ export function AdminSpaceView({
         <form onSubmit={handleAdminAuth} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-              Adresse e-mail autorisée
+              {t.admin.authorizedEmail}
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[#FFE600] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -260,7 +261,7 @@ export function AdminSpaceView({
 
           <div>
             <label htmlFor="admin-pwd" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-              Mot de passe
+              {t.admin.passwordLabel}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -271,7 +272,7 @@ export function AdminSpaceView({
                 minLength={6}
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
-                placeholder="Votre mot de passe"
+                placeholder={t.admin.passwordPlaceholder}
                 className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
@@ -283,10 +284,10 @@ export function AdminSpaceView({
             className="w-full min-h-[48px] rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-sm font-bold transition-all"
           >
             {authLoading
-              ? 'Vérification...'
+              ? t.admin.verifying
               : authMode === 'login'
-              ? 'Accéder à mon espace admin'
-              : 'Créer mon compte admin'}
+              ? t.admin.accessAdmin
+              : t.admin.createAdminAccount}
           </button>
         </form>
 
@@ -295,7 +296,7 @@ export function AdminSpaceView({
           onClick={onGoToProfile}
           className="w-full min-h-[48px] rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-white/25 text-xs font-semibold text-[#E2E8F0] transition-colors"
         >
-          Retour à mon profil joueur
+          {t.admin.backToPlayerProfile}
         </button>
       </div>
     );
@@ -307,22 +308,22 @@ export function AdminSpaceView({
   );
   const moderationMatches = [...disputedMatches, ...pendingMatches];
   const ongoingCount = (data?.tournaments ?? []).filter(
-    (t) => t.status === 'ongoing' || t.status === 'draft'
+    (tr) => tr.status === 'ongoing' || tr.status === 'draft'
   ).length;
 
-  const handleToggleTournamentStatus = async (t: Tournament) => {
-    setBusyTournamentId(t.id);
+  const handleToggleTournamentStatus = async (tr: Tournament) => {
+    setBusyTournamentId(tr.id);
     setError(null);
     try {
-      if (t.status === 'finished') {
-        await reopenTournament(t.id);
+      if (tr.status === 'finished') {
+        await reopenTournament(tr.id);
       } else {
-        await finishTournament(t.id);
+        await finishTournament(tr.id);
       }
       await loadDashboard();
       onDataChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action impossible.');
+      setError(translateErrorMessage(err, t, t.errors.actionFailed));
     } finally {
       setBusyTournamentId(null);
     }
@@ -337,11 +338,7 @@ export function AdminSpaceView({
       await loadDashboard();
       onDataChanged();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Suppression impossible. Vérifiez que le SQL super admin a bien été exécuté dans Supabase.'
-      );
+      setError(translateErrorMessage(err, t, t.errors.deleteTournamentFailed));
     } finally {
       setBusyTournamentId(null);
     }
@@ -355,7 +352,7 @@ export function AdminSpaceView({
       setBanningProfileId(null);
       await loadDashboard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de bannir ce compte.');
+      setError(translateErrorMessage(err, t, t.errors.banFailed));
     } finally {
       setBusyProfileId(null);
     }
@@ -368,7 +365,7 @@ export function AdminSpaceView({
       await unbanUserProfile(profileId);
       await loadDashboard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de débannir ce compte.');
+      setError(translateErrorMessage(err, t, t.errors.unbanFailed));
     } finally {
       setBusyProfileId(null);
     }
@@ -376,7 +373,6 @@ export function AdminSpaceView({
 
   return (
     <div className="space-y-5 animate-enter">
-      {/* En-tête Espace Admin */}
       <div className="hud-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="w-12 h-12 rounded-2xl bg-[#FFE600]/15 border border-[#FFE600]/40 text-[#FFE600] flex items-center justify-center shrink-0">
@@ -384,10 +380,10 @@ export function AdminSpaceView({
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-white uppercase tracking-wide truncate">
-              Espace Administrateur
+              {t.admin.title}
             </h1>
             <p className="text-xs sm:text-sm text-[#B8C4E0] truncate">
-              Connecté en tant que <span className="text-white font-medium">{user?.email}</span>
+              {t.admin.connectedAs} <span className="text-white font-medium">{user?.email}</span>
             </p>
           </div>
         </div>
@@ -397,7 +393,7 @@ export function AdminSpaceView({
             type="button"
             onClick={loadDashboard}
             disabled={loading}
-            aria-label="Actualiser"
+            aria-label={t.admin.refreshAria}
             className="min-h-[48px] min-w-[48px] px-3 rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-white/25 text-[#E2E8F0] hover:text-white flex items-center justify-center transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -408,7 +404,7 @@ export function AdminSpaceView({
             className="min-h-[48px] px-4 rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold flex items-center gap-1.5 transition-all whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouveau tournoi</span>
+            <span>{t.admin.newTournament}</span>
           </button>
         </div>
       </div>
@@ -419,10 +415,9 @@ export function AdminSpaceView({
         </div>
       )}
 
-      {/* KPIs globaux */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Tournois actifs</div>
+          <div className="text-xs text-[#B8C4E0]">{t.admin.kpiActiveTournaments}</div>
           <div className="font-mono-num text-2xl font-bold text-white mt-1">
             {ongoingCount}{' '}
             <span className="text-xs font-normal text-[#94A3B8]">
@@ -432,7 +427,7 @@ export function AdminSpaceView({
         </div>
 
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Litiges à trancher</div>
+          <div className="text-xs text-[#B8C4E0]">{t.admin.kpiDisputes}</div>
           <div
             className={`font-mono-num text-2xl font-bold mt-1 ${
               disputedMatches.length > 0 ? 'text-[#F87171]' : 'text-[#34D399]'
@@ -443,21 +438,20 @@ export function AdminSpaceView({
         </div>
 
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">À confirmer</div>
+          <div className="text-xs text-[#B8C4E0]">{t.admin.kpiToConfirm}</div>
           <div className="font-mono-num text-2xl font-bold text-[#FFE600] mt-1">
             {pendingMatches.length}
           </div>
         </div>
 
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Comptes inscrits</div>
+          <div className="text-xs text-[#B8C4E0]">{t.admin.kpiRegisteredAccounts}</div>
           <div className="font-mono-num text-2xl font-bold text-white mt-1">
             {data?.profiles.length ?? 0}
           </div>
         </div>
       </div>
 
-      {/* Onglets d'administration */}
       <div className="grid grid-cols-3 gap-1 p-1 hud-card rounded-xl">
         <button
           type="button"
@@ -468,7 +462,7 @@ export function AdminSpaceView({
               : 'text-[#B8C4E0] hover:text-white'
           }`}
         >
-          Arbitrage ({moderationMatches.length})
+          {interpolate(t.admin.tabModeration, { count: moderationMatches.length })}
         </button>
         <button
           type="button"
@@ -479,7 +473,7 @@ export function AdminSpaceView({
               : 'text-[#B8C4E0] hover:text-white'
           }`}
         >
-          Tournois ({data?.tournaments.length ?? 0})
+          {interpolate(t.admin.tabTournaments, { count: data?.tournaments.length ?? 0 })}
         </button>
         <button
           type="button"
@@ -490,11 +484,10 @@ export function AdminSpaceView({
               : 'text-[#B8C4E0] hover:text-white'
           }`}
         >
-          Comptes ({data?.profiles.length ?? 0})
+          {interpolate(t.admin.tabAccounts, { count: data?.profiles.length ?? 0 })}
         </button>
       </div>
 
-      {/* Contenu Arbitrage */}
       {activeTab === 'moderation' && (
         <div className="space-y-3">
           {loading ? (
@@ -502,16 +495,14 @@ export function AdminSpaceView({
           ) : moderationMatches.length === 0 ? (
             <div className="hud-card rounded-2xl p-8 text-center">
               <CheckCircle2 className="w-10 h-10 text-[#34D399] mx-auto mb-3" />
-              <h2 className="text-base font-bold text-white">Aucun litige ni attente</h2>
-              <p className="text-sm text-[#B8C4E0] mt-1">
-                Tous les scores saisis sont à jour sur l’ensemble des tournois.
-              </p>
+              <h2 className="text-base font-bold text-white">{t.admin.noDisputesTitle}</h2>
+              <p className="text-sm text-[#B8C4E0] mt-1">{t.admin.noDisputesSub}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {moderationMatches.map((m) => {
-                const t = tournamentsMap.get(m.tournament_id);
-                if (!t) return null;
+                const tr = tournamentsMap.get(m.tournament_id);
+                if (!tr) return null;
                 const p1 = m.player1_id ? playersMap.get(m.player1_id) ?? null : null;
                 const p2 = m.player2_id ? playersMap.get(m.player2_id) ?? null : null;
 
@@ -520,12 +511,12 @@ export function AdminSpaceView({
                     key={m.id}
                     type="button"
                     onClick={() =>
-                      setSelectedMatch({ match: m, tournament: t, player1: p1, player2: p2 })
+                      setSelectedMatch({ match: m, tournament: tr, player1: p1, player2: p2 })
                     }
                     className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[88px]"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-[#A1A1AA] mb-3">
-                      <span className="truncate font-medium text-[#D4D4D8]">{t.name}</span>
+                      <span className="truncate font-medium text-[#D4D4D8]">{tr.name}</span>
                       <span
                         className={`shrink-0 flex items-center gap-1 font-medium ${
                           m.status === 'disputed' ? 'text-[#F87171]' : 'text-[#FBBF24]'
@@ -537,8 +528,8 @@ export function AdminSpaceView({
                           <Clock className="w-3.5 h-3.5" />
                         )}
                         {m.appeal_status === 'pending'
-                          ? 'Recours en cours'
-                          : formatMatchStatus(m.status)}
+                          ? t.statuses.match.appealPending
+                          : formatMatchStatus(m.status, lang)}
                       </span>
                     </div>
 
@@ -561,43 +552,44 @@ export function AdminSpaceView({
         </div>
       )}
 
-      {/* Contenu Gestion Tournois */}
       {activeTab === 'tournaments' && (
         <div className="space-y-3">
           {loading ? (
             <div className="h-32 rounded-2xl hud-card animate-pulse" />
           ) : (data?.tournaments.length ?? 0) === 0 ? (
             <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">
-              Aucun tournoi créé pour le moment.
+              {t.admin.noTournamentsYet}
             </div>
           ) : (
             <div className="space-y-3">
-              {data!.tournaments.map((t) => {
-                const count = playerCountByTournament.get(t.id) ?? 0;
-                const isBusy = busyTournamentId === t.id;
-                const confirmingDelete = confirmDeleteId === t.id;
+              {data!.tournaments.map((tr) => {
+                const count = playerCountByTournament.get(tr.id) ?? 0;
+                const isBusy = busyTournamentId === tr.id;
+                const confirmingDelete = confirmDeleteId === tr.id;
 
                 return (
-                  <div key={t.id} className="hud-card rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div key={tr.id} className="hud-card rounded-2xl p-4 sm:p-5 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="text-base font-bold text-white truncate">{t.name}</h3>
+                        <h3 className="text-base font-bold text-white truncate">{tr.name}</h3>
                         <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
-                          {formatTournamentType(t.format)} ·{' '}
+                          {formatTournamentType(tr.format, lang)} ·{' '}
                           <span className="font-mono-num">
-                            {count}/{t.max_players} joueurs
+                            {interpolate(t.common.playersCount, {
+                              count: `${count}/${tr.max_players}`,
+                            })}
                           </span>{' '}
                           ·{' '}
                           <span
                             className={
-                              t.status === 'ongoing'
+                              tr.status === 'ongoing'
                                 ? 'text-[#34D399]'
-                                : t.status === 'draft'
+                                : tr.status === 'draft'
                                 ? 'text-[#FFE600]'
                                 : 'text-[#94A3B8]'
                             }
                           >
-                            {formatTournamentStatus(t.status)}
+                            {formatTournamentStatus(tr.status, lang)}
                           </span>
                         </p>
                       </div>
@@ -605,29 +597,29 @@ export function AdminSpaceView({
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onOpenTournament(t.id)}
+                          onClick={() => onOpenTournament(tr.id)}
                           className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-[#FFE600]/50 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Ouvrir</span>
+                          <span>{t.common.open}</span>
                         </button>
 
-                        {t.status !== 'draft' && (
+                        {tr.status !== 'draft' && (
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => handleToggleTournamentStatus(t)}
+                            onClick={() => handleToggleTournamentStatus(tr)}
                             className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-white/25 text-[#E2E8F0] text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                           >
-                            {t.status === 'finished' ? (
+                            {tr.status === 'finished' ? (
                               <>
                                 <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Réouvrir</span>
+                                <span>{t.admin.reopen}</span>
                               </>
                             ) : (
                               <>
                                 <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" />
-                                <span>Clôturer</span>
+                                <span>{t.admin.closeAction}</span>
                               </>
                             )}
                           </button>
@@ -637,8 +629,8 @@ export function AdminSpaceView({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => setConfirmDeleteId(t.id)}
-                            aria-label={`Supprimer ${t.name}`}
+                            onClick={() => setConfirmDeleteId(tr.id)}
+                            aria-label={interpolate(t.draftLobby.deleteAria, { pseudo: tr.name })}
                             className="min-h-[48px] min-w-[48px] px-3 rounded-xl bg-[#DC2626]/15 hover:bg-[#DC2626]/25 text-[#FCA5A5] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -648,10 +640,10 @@ export function AdminSpaceView({
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => handleDeleteTournament(t.id)}
+                              onClick={() => handleDeleteTournament(tr.id)}
                               className="min-h-[48px] px-3.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold"
                             >
-                              {isBusy ? 'Suppression...' : 'Confirmer'}
+                              {isBusy ? t.common.deleting : t.common.confirm}
                             </button>
                             <button
                               type="button"
@@ -659,7 +651,7 @@ export function AdminSpaceView({
                               onClick={() => setConfirmDeleteId(null)}
                               className="min-h-[48px] px-3 rounded-xl bg-white/10 text-white text-xs font-semibold"
                             >
-                              Annuler
+                              {t.common.cancel}
                             </button>
                           </div>
                         )}
@@ -673,19 +665,22 @@ export function AdminSpaceView({
         </div>
       )}
 
-      {/* Contenu Comptes inscrits */}
       {activeTab === 'players' && (
         <div className="hud-card rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
             <h2 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
               <Users className="w-4 h-4 text-[#FFE600]" />
-              <span>Comptes enregistrés ({data?.profiles.length ?? 0})</span>
+              <span>
+                {interpolate(t.admin.registeredAccounts, {
+                  count: data?.profiles.length ?? 0,
+                })}
+              </span>
             </h2>
           </div>
 
           {(data?.profiles.length ?? 0) === 0 ? (
             <div className="p-8 text-center text-sm text-[#B8C4E0]">
-              Aucun compte inscrit pour le moment.
+              {t.admin.noAccountsYet}
             </div>
           ) : (
             <ul className="divide-y divide-white/[0.06]">
@@ -705,14 +700,19 @@ export function AdminSpaceView({
                             <span>{prof.pseudo}</span>
                             {prof.is_banned && (
                               <span className="text-[11px] font-semibold text-[#F87171]">
-                                · Banni
+                                · {t.common.banned}
                               </span>
                             )}
                           </div>
                           <div className="text-xs text-[#94A3B8] truncate">
                             <span className="font-mono-num">
-                              {participations} tournoi{participations > 1 ? 's' : ''}
+                              {participations}{' '}
+                              {participations > 1
+                                ? t.common.tournamentPlural
+                                : t.common.tournamentSingular}
                             </span>
+                            <span aria-hidden="true"> · </span>
+                            <span className="font-mono-num">#{prof.id.slice(0, 4)}</span>
                             {prof.is_banned && prof.banned_reason ? ` · ${prof.banned_reason}` : ''}
                           </div>
                         </div>
@@ -727,7 +727,7 @@ export function AdminSpaceView({
                               onClick={() => handleUnbanProfile(prof.id)}
                               className="min-h-[44px] px-3.5 rounded-xl bg-[#34D399]/15 hover:bg-[#34D399]/25 text-[#34D399] text-xs font-semibold"
                             >
-                              {isBusy ? '...' : 'Débannir'}
+                              {isBusy ? '...' : t.admin.unban}
                             </button>
                           ) : (
                             <button
@@ -735,12 +735,12 @@ export function AdminSpaceView({
                               disabled={isBusy}
                               onClick={() => {
                                 setBanningProfileId(showBanForm ? null : prof.id);
-                                setBanReasonInput('Capture d’écran truquée');
+                                setBanReasonInput(t.matchDetail.defaultBanReason);
                               }}
                               className="min-h-[44px] px-3.5 rounded-xl bg-[#DC2626]/15 hover:bg-[#DC2626]/25 text-[#FCA5A5] text-xs font-semibold inline-flex items-center gap-1.5"
                             >
                               <Ban className="w-3.5 h-3.5" />
-                              <span>Bannir</span>
+                              <span>{t.admin.ban}</span>
                             </button>
                           )}
                         </div>
@@ -753,7 +753,7 @@ export function AdminSpaceView({
                           type="text"
                           value={banReasonInput}
                           onChange={(e) => setBanReasonInput(e.target.value)}
-                          placeholder="Motif (ex. capture truquée)"
+                          placeholder={t.admin.banReasonPlaceholder}
                           className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-xs"
                         />
                         <button
@@ -762,7 +762,7 @@ export function AdminSpaceView({
                           onClick={() => handleBanProfile(prof.id)}
                           className="min-h-[44px] px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold"
                         >
-                          Confirmer le ban
+                          {t.admin.confirmBan}
                         </button>
                       </div>
                     )}

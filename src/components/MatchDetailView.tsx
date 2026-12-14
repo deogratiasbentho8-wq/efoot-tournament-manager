@@ -16,13 +16,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { hasTournamentAdminAccess } from '../lib/admin';
 import {
   formatBracketMatchDisplayStatus,
+  formatMatchRoundLabel,
   formatRemainingTime,
   formatTournamentDate,
   formatTournamentType,
-  getKnockoutRoundLabel,
   isEliminationMatch,
 } from '../lib/formatters';
 import {
@@ -68,6 +69,7 @@ export function MatchDetailView({
   onUpdated,
   onSelectPlayer,
 }: MatchDetailViewProps) {
+  const { lang, t } = useTranslation();
   const [score1, setScore1] = useState<number>(match.score1 ?? 0);
   const [score2, setScore2] = useState<number>(match.score2 ?? 0);
   const [pen1, setPen1] = useState<number>(match.penalties1 ?? 0);
@@ -78,21 +80,18 @@ export function MatchDetailView({
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Compte à rebours en direct
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
 
-  // Formulaire de recours (Étape C)
   const [appealOpen, setAppealOpen] = useState(false);
   const [appealReason, setAppealReason] = useState('');
   const [appealProof, setAppealProof] = useState<File | null>(null);
 
-  // Bannissement joueur par admin (Étape C)
   const [banTarget, setBanTarget] = useState<{ userId: string; pseudo: string } | null>(null);
-  const [banReason, setBanReason] = useState('Capture d’écran truquée');
+  const [banReason, setBanReason] = useState(t.matchDetail.defaultBanReason);
 
   useEffect(() => {
     setScore1(match.score1 ?? 0);
@@ -120,8 +119,8 @@ export function MatchDetailView({
   const isBanned = Boolean(currentUserProfile?.is_banned);
 
   const bothPlayersReady = Boolean(match.player1_id && match.player2_id);
-  const statusInfo = formatBracketMatchDisplayStatus(match);
-  const deadlineInfo = formatRemainingTime(match.deadline_at, nowMs);
+  const statusInfo = formatBracketMatchDisplayStatus(match, lang);
+  const deadlineInfo = formatRemainingTime(match.deadline_at, nowMs, lang);
 
   const hasCallerSubmitted =
     (callerSlot === 'p1' && Boolean(match.p1_submitted_at)) ||
@@ -131,7 +130,6 @@ export function MatchDetailView({
   const isDraw = score1 === score2;
   const needsPenalties = isElimination && isDraw;
 
-  // Un joueur peut soumettre sa propre déclaration tant que le match est scheduled ou pending_confirmation (et qu'il n'a pas encore soumis)
   const canPlayerDeclare =
     bothPlayersReady &&
     isParticipant &&
@@ -149,7 +147,6 @@ export function MatchDetailView({
 
   const showScoreEditor = canPlayerDeclare || canAdminSubmitOrEdit;
 
-  // Fenêtre de recours : 48h après admin_decided_at, une seule fois
   const appealDeadlineMs = match.admin_decided_at
     ? new Date(match.admin_decided_at).getTime() + 48 * 60 * 60 * 1000
     : 0;
@@ -161,7 +158,6 @@ export function MatchDetailView({
     Boolean(match.admin_decided_at) &&
     nowMs <= appealDeadlineMs;
 
-  // Libellé du tour
   const koMatches = allMatches.filter(
     (m) =>
       tournament.format === 'knockout' ||
@@ -170,12 +166,13 @@ export function MatchDetailView({
   const maxKoRound =
     koMatches.length > 0 ? Math.max(...koMatches.map((m) => m.round)) : match.round;
 
-  const roundLabel =
-    tournament.format === 'league'
-      ? `Journée ${match.round}`
-      : tournament.format === 'groups_knockout' && match.group_label
-      ? `Groupe ${match.group_label} · Journée ${match.round}`
-      : getKnockoutRoundLabel(Math.max(0, maxKoRound - match.round));
+  const roundLabel = formatMatchRoundLabel(
+    tournament.format,
+    match.round,
+    match.group_label,
+    maxKoRound,
+    lang
+  );
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     setProofFile(e.target.files?.[0] ?? null);
@@ -188,15 +185,14 @@ export function MatchDetailView({
     setActionMsg(null);
 
     if (score1 < 0 || score2 < 0) {
-      setError('Les scores doivent être positifs ou nuls.');
+      setError(t.errors.negativeScores);
       return;
     }
     if (needsPenalties && pen1 === pen2) {
-      setError('En élimination directe, un match nul doit être départagé aux tirs au but.');
+      setError(t.errors.penaltiesRequiredOnDraw);
       return;
     }
 
-    // Cas Admin qui tranche / modifie directement
     if (isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)) {
       setLoading(true);
       try {
@@ -211,19 +207,18 @@ export function MatchDetailView({
           existingProofUrl: match.proof_image_url,
           adminUserId: currentUserId,
         });
-        setActionMsg('Score officiel validé.');
+        setActionMsg(t.matchDetail.adminScoreValidated);
         await onUpdated();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement.');
+        setError(translateErrorMessage(err, t, t.errors.saveScoreFailed));
       } finally {
         setLoading(false);
       }
       return;
     }
 
-    // Cas Joueur : capture d'écran obligatoire !
     if (!proofFile) {
-      setError('Une capture d’écran du score final est obligatoire pour valider votre déclaration.');
+      setError(t.errors.screenshotRequired);
       return;
     }
 
@@ -243,15 +238,11 @@ export function MatchDetailView({
         });
 
         if (resultStatus === 'finished') {
-          setActionMsg('Les deux scores sont identiques : match validé immédiatement !');
+          setActionMsg(t.matchDetail.scoresMatchImmediate);
         } else if (resultStatus === 'disputed') {
-          setActionMsg(
-            'Scores différents détectés : un litige est ouvert pour arbitrage par l’administrateur.'
-          );
+          setActionMsg(t.matchDetail.disputeOpenedMsg);
         } else {
-          setActionMsg(
-            'Score et capture enregistrés. En attente de la déclaration de votre adversaire.'
-          );
+          setActionMsg(t.matchDetail.scoreSavedWaitOpponent);
         }
       } else {
         await submitMatchScore({
@@ -268,7 +259,7 @@ export function MatchDetailView({
       }
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la soumission du score.');
+      setError(translateErrorMessage(err, t, t.errors.submitScoreFailed));
     } finally {
       setLoading(false);
     }
@@ -283,7 +274,7 @@ export function MatchDetailView({
       setActionMsg(successText);
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action impossible.');
+      setError(translateErrorMessage(err, t, t.errors.actionFailed));
     } finally {
       setLoading(false);
     }
@@ -292,7 +283,7 @@ export function MatchDetailView({
   const handleSubmitAppeal = async (e: FormEvent) => {
     e.preventDefault();
     if (!currentUserId || !appealReason.trim()) {
-      setError('Expliquez le motif de votre recours.');
+      setError(t.errors.appealReasonRequired);
       return;
     }
     await runAction(
@@ -304,7 +295,7 @@ export function MatchDetailView({
           reason: appealReason,
           proofFile: appealProof,
         }),
-      'Recours envoyé à l’administrateur pour réexamen.'
+      t.matchDetail.appealSentMsg
     );
     setAppealOpen(false);
   };
@@ -314,7 +305,7 @@ export function MatchDetailView({
     if (!banTarget) return;
     await runAction(
       () => banUserProfile(banTarget.userId, banReason),
-      `${banTarget.pseudo} a été banni.`
+      interpolate(t.matchDetail.bannedSuccess, { pseudo: banTarget.pseudo })
     );
     setBanTarget(null);
   };
@@ -348,16 +339,15 @@ export function MatchDetailView({
         className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#B8C4E0] hover:text-white pr-3"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Retour au tournoi</span>
+        <span>{t.matchDetail.backToTournament}</span>
       </button>
 
-      {/* En-tête de la page de match */}
       <div className="hud-card rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#B8C4E0]">
           <div>
             <span className="text-white font-semibold">{tournament.name}</span>
             <span aria-hidden="true"> · </span>
-            <span>{formatTournamentType(tournament.format)}</span>
+            <span>{formatTournamentType(tournament.format, lang)}</span>
             <span aria-hidden="true"> · </span>
             <span>{roundLabel}</span>
           </div>
@@ -380,7 +370,6 @@ export function MatchDetailView({
           </span>
         </div>
 
-        {/* Bandeau date limite & temps restant (Étape B) */}
         {match.deadline_at && match.status !== 'finished' && match.status !== 'cancelled' && (
           <div
             className={`rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm ${
@@ -396,12 +385,13 @@ export function MatchDetailView({
               <span>{deadlineInfo.label}</span>
             </div>
             <span className="text-xs opacity-85">
-              Échéance : {formatTournamentDate(match.deadline_at)}
+              {interpolate(t.matchDetail.deadlineLabel, {
+                date: formatTournamentDate(match.deadline_at, lang),
+              })}
             </span>
           </div>
         )}
 
-        {/* Confrontation */}
         <div className="bg-[#050B24]/75 rounded-2xl p-5 border border-white/[0.08] flex items-center justify-between gap-4">
           <button
             type="button"
@@ -411,17 +401,19 @@ export function MatchDetailView({
           >
             <Avatar name={player1?.pseudo ?? '?'} src={player1?.photo_url} size="lg" />
             <div className="text-sm sm:text-base font-bold text-white truncate w-full mt-2.5 group-hover:text-[#FFE600] transition-colors">
-              {player1?.pseudo ?? 'À déterminer'}
+              {player1?.pseudo ?? t.common.tbd}
             </div>
             <div className="text-xs text-[#94A3B8] truncate w-full">
-              {player1?.team_name ?? 'En attente'}
+              {player1?.team_name ?? t.matchDetail.waitingLabel}
             </div>
           </button>
 
           <div className="px-3 text-center shrink-0">
             <div className="hud-score-box px-4 py-2 rounded-2xl">
               {match.status === 'cancelled' ? (
-                <div className="font-mono-num text-sm font-bold text-[#94A3B8]">ANNULÉ</div>
+                <div className="font-mono-num text-sm font-bold text-[#94A3B8]">
+                  {t.matchDetail.cancelledCaps}
+                </div>
               ) : match.score1 !== null && match.score2 !== null ? (
                 <div>
                   <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white">
@@ -429,17 +421,22 @@ export function MatchDetailView({
                   </div>
                   {match.penalties1 !== null && match.penalties2 !== null && (
                     <div className="font-mono-num text-xs text-[#FFE600] mt-0.5">
-                      TAB : {match.penalties1} - {match.penalties2}
+                      {interpolate(t.matchDetail.penaltiesLabel, {
+                        p1: match.penalties1,
+                        p2: match.penalties2,
+                      })}
                     </div>
                   )}
                   {match.is_forfeit && (
                     <div className="text-[11px] text-[#FFE600] font-semibold mt-0.5">
-                      Forfait
+                      {t.common.forfeit}
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="font-mono-num text-base font-bold text-[#94A3B8]">VS</div>
+                <div className="font-mono-num text-base font-bold text-[#94A3B8]">
+                  {t.common.vs}
+                </div>
               )}
             </div>
           </div>
@@ -452,24 +449,25 @@ export function MatchDetailView({
           >
             <Avatar name={player2?.pseudo ?? '?'} src={player2?.photo_url} size="lg" />
             <div className="text-sm sm:text-base font-bold text-white truncate w-full mt-2.5 group-hover:text-[#FFE600] transition-colors">
-              {player2?.pseudo ?? 'À déterminer'}
+              {player2?.pseudo ?? t.common.tbd}
             </div>
             <div className="text-xs text-[#94A3B8] truncate w-full">
-              {player2?.team_name ?? 'En attente'}
+              {player2?.team_name ?? t.matchDetail.waitingLabel}
             </div>
           </button>
         </div>
 
         {!bothPlayersReady && (
           <div className="p-4 rounded-xl bg-[#050B24]/75 border border-white/[0.08] text-sm text-[#B8C4E0] text-center">
-            Ce match est à venir : les qualifiés du tour précédent ne sont pas encore tous connus.
+            {t.matchDetail.upcomingNotice}
           </div>
         )}
 
         {isBanned && isParticipant && (
           <div className="p-4 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-sm text-[#FCA5A5]">
-            Votre compte est suspendu ({currentUserProfile?.banned_reason || 'sanction admin'}).
-            Vous ne pouvez plus déclarer de score ni déposer de recours.
+            {interpolate(t.matchDetail.bannedNotice, {
+              reason: currentUserProfile?.banned_reason || t.tournaments.defaultBanReason,
+            })}
           </div>
         )}
 
@@ -485,23 +483,16 @@ export function MatchDetailView({
           </div>
         )}
 
-        {/* Alertes d'état (disponibilité / prolongation / annulation) */}
         {readyClaimAuthor && match.status !== 'finished' && match.status !== 'cancelled' && (
           <div className="p-3.5 rounded-xl bg-[#050B24]/75 border border-[#34D399]/35 text-xs sm:text-sm text-[#CBD5E1] flex items-center gap-2.5">
             <Flag className="w-4 h-4 text-[#34D399] shrink-0" />
-            <span>
-              <span className="font-semibold text-white">{readyClaimAuthor}</span> s’est signalé
-              prêt à jouer (adversaire inactif).
-            </span>
+            <span>{interpolate(t.matchDetail.readyClaimBanner, { pseudo: readyClaimAuthor })}</span>
           </div>
         )}
 
         {match.extension_status === 'pending' && (
           <div className="p-4 rounded-xl bg-[#050B24]/75 border border-[#FFE600]/35 space-y-3">
-            <p className="text-sm text-[#CBD5E1]">
-              Une prolongation de <span className="font-semibold text-white">48 heures</span> a été
-              demandée pour jouer ce match.
-            </p>
+            <p className="text-sm text-[#CBD5E1]">{t.matchDetail.extensionBanner}</p>
             {canRespondExtension ? (
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -510,12 +501,12 @@ export function MatchDetailView({
                   onClick={() =>
                     runAction(
                       () => respondMatchExtension({ match, accept: false }),
-                      'Demande de prolongation refusée.'
+                      t.matchDetail.extensionRejected
                     )
                   }
                   className="min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-[#FCA5A5]"
                 >
-                  Refuser
+                  {t.matchDetail.refuse}
                 </button>
                 <button
                   type="button"
@@ -523,26 +514,23 @@ export function MatchDetailView({
                   onClick={() =>
                     runAction(
                       () => respondMatchExtension({ match, accept: true }),
-                      'Prolongation de 48 h accordée.'
+                      t.matchDetail.extensionAccepted
                     )
                   }
                   className="min-h-[48px] rounded-xl hud-btn-primary text-sm font-bold text-[#050B24]"
                 >
-                  Accepter (+48 h)
+                  {t.matchDetail.acceptExtension}
                 </button>
               </div>
             ) : (
-              <div className="text-xs text-[#B8C4E0]">En attente de la réponse de l’adversaire.</div>
+              <div className="text-xs text-[#B8C4E0]">{t.matchDetail.waitingOpponent}</div>
             )}
           </div>
         )}
 
         {match.cancel_status === 'pending' && (
           <div className="p-4 rounded-xl bg-[#050B24]/75 border border-[#F87171]/35 space-y-3">
-            <p className="text-sm text-[#CBD5E1]">
-              Une <span className="font-semibold text-white">annulation d’un commun accord</span>{' '}
-              a été proposée pour ce match.
-            </p>
+            <p className="text-sm text-[#CBD5E1]">{t.matchDetail.cancelBanner}</p>
             {canRespondCancel ? (
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -551,12 +539,12 @@ export function MatchDetailView({
                   onClick={() =>
                     runAction(
                       () => respondMatchCancel({ matchId: match.id, accept: false }),
-                      'Proposition d’annulation refusée.'
+                      t.matchDetail.cancelRejected
                     )
                   }
                   className="min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-white"
                 >
-                  Refuser
+                  {t.matchDetail.refuse}
                 </button>
                 <button
                   type="button"
@@ -564,21 +552,20 @@ export function MatchDetailView({
                   onClick={() =>
                     runAction(
                       () => respondMatchCancel({ matchId: match.id, accept: true }),
-                      'Match annulé d’un commun accord.'
+                      t.matchDetail.cancelAccepted
                     )
                   }
                   className="min-h-[48px] rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-sm font-semibold text-white"
                 >
-                  Accepter l’annulation
+                  {t.matchDetail.acceptCancel}
                 </button>
               </div>
             ) : (
-              <div className="text-xs text-[#B8C4E0]">En attente de la réponse de l’adversaire.</div>
+              <div className="text-xs text-[#B8C4E0]">{t.matchDetail.waitingOpponent}</div>
             )}
           </div>
         )}
 
-        {/* Boutons d'organisation du match (Étape B) */}
         {bothPlayersReady &&
           isParticipant &&
           !isBanned &&
@@ -591,13 +578,13 @@ export function MatchDetailView({
                   currentUserId &&
                   runAction(
                     () => claimOpponentReady(match.id, currentUserId),
-                    'Votre disponibilité a été enregistrée.'
+                    t.matchDetail.readyRecorded
                   )
                 }
                 className="min-h-[48px] px-3 rounded-xl bg-[#050B24]/75 hover:bg-[#0D1B4C] disabled:opacity-50 border border-white/10 text-xs font-semibold text-[#CBD5E1] flex items-center justify-center gap-1.5 text-center transition-colors"
               >
                 <Flag className="w-4 h-4 text-[#34D399] shrink-0" />
-                <span>Je suis prêt, mon adversaire ne répond pas</span>
+                <span>{t.matchDetail.btnReady}</span>
               </button>
 
               <button
@@ -607,13 +594,13 @@ export function MatchDetailView({
                   currentUserId &&
                   runAction(
                     () => requestMatchExtension(match.id, currentUserId),
-                    'Demande de 48 h supplémentaires envoyée à votre adversaire.'
+                    t.matchDetail.extensionSent
                   )
                 }
                 className="min-h-[48px] px-3 rounded-xl bg-[#050B24]/75 hover:bg-[#0D1B4C] disabled:opacity-50 border border-white/10 text-xs font-semibold text-[#CBD5E1] flex items-center justify-center gap-1.5 text-center transition-colors"
               >
                 <Clock className="w-4 h-4 text-[#FFE600] shrink-0" />
-                <span>Demander 48 h de plus</span>
+                <span>{t.matchDetail.btnExtension}</span>
               </button>
 
               <button
@@ -623,31 +610,29 @@ export function MatchDetailView({
                   currentUserId &&
                   runAction(
                     () => requestMatchCancel(match.id, currentUserId),
-                    'Proposition d’annulation envoyée à votre adversaire.'
+                    t.matchDetail.cancelSent
                   )
                 }
                 className="min-h-[48px] px-3 rounded-xl bg-[#050B24]/75 hover:bg-[#0D1B4C] disabled:opacity-50 border border-white/10 text-xs font-semibold text-[#FCA5A5] flex items-center justify-center gap-1.5 text-center transition-colors"
               >
                 <XCircle className="w-4 h-4 shrink-0" />
-                <span>Proposer d’annuler</span>
+                <span>{t.matchDetail.btnCancel}</span>
               </button>
             </div>
           )}
 
-        {/* Comparatif des déclarations & captures des deux joueurs (Étape C) */}
         {(match.p1_submitted_at || match.p2_submitted_at || match.proof_image_url) && (
           <div className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#B8C4E0]">
-              Déclarations & captures d’écran
+              {t.matchDetail.declarationsTitle}
             </h2>
 
             {match.p1_submitted_at || match.p2_submitted_at ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Slot Joueur 1 */}
                 <div className="bg-[#050B24]/75 rounded-2xl p-4 border border-white/[0.08] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white truncate">
-                      {player1?.pseudo ?? 'Joueur 1'}
+                      {player1?.pseudo ?? t.matchDetail.player1Fallback}
                     </span>
                     {match.p1_submitted_at ? (
                       <span className="font-mono-num text-sm font-bold text-[#34D399]">
@@ -657,7 +642,7 @@ export function MatchDetailView({
                           : ''}
                       </span>
                     ) : (
-                      <span className="text-xs text-[#94A3B8]">Non déclaré</span>
+                      <span className="text-xs text-[#94A3B8]">{t.matchDetail.notDeclared}</span>
                     )}
                   </div>
 
@@ -670,7 +655,9 @@ export function MatchDetailView({
                     >
                       <img
                         src={match.p1_proof_url}
-                        alt={`Capture ${player1?.pseudo ?? 'Joueur 1'}`}
+                        alt={interpolate(t.matchDetail.screenshotAlt, {
+                          pseudo: player1?.pseudo ?? t.matchDetail.player1Fallback,
+                        })}
                         referrerPolicy="no-referrer"
                         className="w-full h-44 object-cover"
                       />
@@ -686,16 +673,17 @@ export function MatchDetailView({
                       className="w-full min-h-[44px] rounded-xl bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#FCA5A5] text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
                       <Ban className="w-3.5 h-3.5" />
-                      <span>Bannir {player1.pseudo} (capture truquée)</span>
+                      <span>
+                        {interpolate(t.matchDetail.banForFake, { pseudo: player1.pseudo })}
+                      </span>
                     </button>
                   )}
                 </div>
 
-                {/* Slot Joueur 2 */}
                 <div className="bg-[#050B24]/75 rounded-2xl p-4 border border-white/[0.08] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white truncate">
-                      {player2?.pseudo ?? 'Joueur 2'}
+                      {player2?.pseudo ?? t.matchDetail.player2Fallback}
                     </span>
                     {match.p2_submitted_at ? (
                       <span className="font-mono-num text-sm font-bold text-[#34D399]">
@@ -705,7 +693,7 @@ export function MatchDetailView({
                           : ''}
                       </span>
                     ) : (
-                      <span className="text-xs text-[#94A3B8]">Non déclaré</span>
+                      <span className="text-xs text-[#94A3B8]">{t.matchDetail.notDeclared}</span>
                     )}
                   </div>
 
@@ -718,7 +706,9 @@ export function MatchDetailView({
                     >
                       <img
                         src={match.p2_proof_url}
-                        alt={`Capture ${player2?.pseudo ?? 'Joueur 2'}`}
+                        alt={interpolate(t.matchDetail.screenshotAlt, {
+                          pseudo: player2?.pseudo ?? t.matchDetail.player2Fallback,
+                        })}
                         referrerPolicy="no-referrer"
                         className="w-full h-44 object-cover"
                       />
@@ -734,7 +724,9 @@ export function MatchDetailView({
                       className="w-full min-h-[44px] rounded-xl bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#FCA5A5] text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
                       <Ban className="w-3.5 h-3.5" />
-                      <span>Bannir {player2.pseudo} (capture truquée)</span>
+                      <span>
+                        {interpolate(t.matchDetail.banForFake, { pseudo: player2.pseudo })}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -749,7 +741,7 @@ export function MatchDetailView({
                 >
                   <img
                     src={match.proof_image_url}
-                    alt="Preuve du score"
+                    alt={t.matches.proofAttached}
                     referrerPolicy="no-referrer"
                     className="w-full max-h-72 object-cover"
                   />
@@ -759,7 +751,6 @@ export function MatchDetailView({
           </div>
         )}
 
-        {/* Confirmation inline de bannissement par l'admin */}
         {isAdmin && banTarget && (
           <form
             onSubmit={handleBanUser}
@@ -767,12 +758,12 @@ export function MatchDetailView({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-bold text-[#FCA5A5]">
-                Bannir {banTarget.pseudo}
+                {interpolate(t.matchDetail.banModalTitle, { pseudo: banTarget.pseudo })}
               </div>
               <button
                 type="button"
                 onClick={() => setBanTarget(null)}
-                aria-label="Fermer"
+                aria-label={t.common.close}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#B8C4E0] hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -783,7 +774,7 @@ export function MatchDetailView({
               required
               value={banReason}
               onChange={(e) => setBanReason(e.target.value)}
-              placeholder="Motif du bannissement"
+              placeholder={t.matchDetail.banReasonPlaceholder}
               className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
             />
             <button
@@ -791,15 +782,14 @@ export function MatchDetailView({
               disabled={loading}
               className="w-full min-h-[48px] rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold"
             >
-              Confirmer le bannissement
+              {t.matchDetail.confirmBan}
             </button>
           </form>
         )}
 
         {bothPlayersReady && match.status === 'pending_confirmation' && hasCallerSubmitted && (
           <div className="p-4 rounded-xl bg-[#050B24]/75 border border-white/[0.08] text-sm text-[#B8C4E0]">
-            Votre score et votre capture d’écran sont enregistrés. En attente de la déclaration de
-            votre adversaire (deux scores identiques valident immédiatement le match).
+            {t.matchDetail.waitingOpponentDeclaration}
           </div>
         )}
 
@@ -809,13 +799,13 @@ export function MatchDetailView({
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               <span>
                 {match.appeal_status === 'pending'
-                  ? 'Recours en cours d’examen : l’administrateur réexamine les captures et va rendre sa décision définitive.'
-                  : 'Litige ouvert (scores différents ou contestés). L’administrateur tranche en comparant les deux captures.'}
+                  ? t.matchDetail.appealPendingNotice
+                  : t.matchDetail.disputedNotice}
               </span>
             </div>
             {match.appeal_reason && (
               <div className="pl-7 text-xs text-white/90">
-                Motif du recours : {match.appeal_reason}
+                {interpolate(t.matchDetail.appealReasonLabel, { reason: match.appeal_reason })}
               </div>
             )}
             {match.appeal_proof_url && (
@@ -826,32 +816,31 @@ export function MatchDetailView({
                   rel="noopener noreferrer"
                   className="text-xs underline text-white"
                 >
-                  Voir la pièce complémentaire du recours
+                  {t.matchDetail.viewAppealProof}
                 </a>
               </div>
             )}
           </div>
         )}
 
-        {/* Formulaire de saisie du score */}
         {showScoreEditor && (
           <form onSubmit={handleSubmitScore} className="space-y-4">
             <div className="text-xs font-semibold text-[#E2E8F0]">
               {isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)
-                ? 'Décision officielle de l’administrateur'
-                : 'Déclarer mon score (capture d’écran obligatoire)'}
+                ? t.matchDetail.officialAdminDecision
+                : t.matchDetail.declareScorePrompt}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-[#050B24]/75 rounded-2xl p-3 border border-white/[0.08] text-center">
                 <div className="text-xs text-[#B8C4E0] truncate mb-2">
-                  {player1?.pseudo ?? 'Joueur 1'}
+                  {player1?.pseudo ?? t.matchDetail.player1Fallback}
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <button
                     type="button"
                     onClick={() => setScore1((s) => Math.max(0, s - 1))}
-                    aria-label="Diminuer score joueur 1"
+                    aria-label={t.matchDetail.decreaseScoreAria}
                     className="min-h-[48px] min-w-[48px] rounded-xl bg-[#091540] hover:bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                   >
                     <Minus className="w-4 h-4" />
@@ -867,7 +856,7 @@ export function MatchDetailView({
                   <button
                     type="button"
                     onClick={() => setScore1((s) => s + 1)}
-                    aria-label="Augmenter score joueur 1"
+                    aria-label={t.matchDetail.increaseScoreAria}
                     className="min-h-[48px] min-w-[48px] rounded-xl bg-[#091540] hover:bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                   >
                     <Plus className="w-4 h-4" />
@@ -877,13 +866,13 @@ export function MatchDetailView({
 
               <div className="bg-[#050B24]/75 rounded-2xl p-3 border border-white/[0.08] text-center">
                 <div className="text-xs text-[#B8C4E0] truncate mb-2">
-                  {player2?.pseudo ?? 'Joueur 2'}
+                  {player2?.pseudo ?? t.matchDetail.player2Fallback}
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <button
                     type="button"
                     onClick={() => setScore2((s) => Math.max(0, s - 1))}
-                    aria-label="Diminuer score joueur 2"
+                    aria-label={t.matchDetail.decreaseScoreAria}
                     className="min-h-[48px] min-w-[48px] rounded-xl bg-[#091540] hover:bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                   >
                     <Minus className="w-4 h-4" />
@@ -899,7 +888,7 @@ export function MatchDetailView({
                   <button
                     type="button"
                     onClick={() => setScore2((s) => s + 1)}
-                    aria-label="Augmenter score joueur 2"
+                    aria-label={t.matchDetail.increaseScoreAria}
                     className="min-h-[48px] min-w-[48px] rounded-xl bg-[#091540] hover:bg-[#0D1B4C] border border-white/10 text-white flex items-center justify-center"
                   >
                     <Plus className="w-4 h-4" />
@@ -911,12 +900,12 @@ export function MatchDetailView({
             {needsPenalties && (
               <div className="bg-[#050B24]/75 rounded-2xl p-4 border border-[#FFE600]/40 space-y-3">
                 <div className="text-xs font-semibold text-[#FFE600]">
-                  Match nul en élimination directe : saisissez les tirs au but (TAB)
+                  {t.matchDetail.penaltiesRequiredNote}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] text-[#B8C4E0] mb-1">
-                      TAB {player1?.pseudo}
+                      {player1?.pseudo}
                     </label>
                     <input
                       type="number"
@@ -930,7 +919,7 @@ export function MatchDetailView({
                   </div>
                   <div>
                     <label className="block text-[11px] text-[#B8C4E0] mb-1">
-                      TAB {player2?.pseudo}
+                      {player2?.pseudo}
                     </label>
                     <input
                       type="number"
@@ -953,8 +942,8 @@ export function MatchDetailView({
                   {proofFile
                     ? proofFile.name
                     : canPlayerDeclare && !isAdmin
-                    ? 'Ajouter la capture d’écran du score (obligatoire)'
-                    : 'Ajouter une capture d’écran (optionnel)'}
+                    ? t.matchDetail.screenshotRequiredLabel
+                    : t.matchDetail.screenshotOptionalLabel}
                 </span>
                 <input
                   type="file"
@@ -973,16 +962,15 @@ export function MatchDetailView({
               <ShieldCheck className="w-4 h-4" />
               <span>
                 {loading
-                  ? 'Enregistrement...'
+                  ? t.common.saving
                   : isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)
-                  ? 'Valider le score officiel (Admin)'
-                  : 'Déclarer mon score avec capture'}
+                  ? t.matchDetail.validateOfficialAdmin
+                  : t.matchDetail.declareWithProof}
               </span>
             </button>
           </form>
         )}
 
-        {/* Section Forfait Admin (Étape B) */}
         {isAdmin &&
           bothPlayersReady &&
           match.status !== 'finished' &&
@@ -991,10 +979,12 @@ export function MatchDetailView({
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-bold uppercase tracking-wide text-[#CBD5E1] flex items-center gap-1.5">
                   <Gavel className="w-4 h-4 text-[#FFE600]" />
-                  <span>Forfait (Admin)</span>
+                  <span>{t.matchDetail.forfeitSectionTitle}</span>
                 </div>
                 <span className="text-[11px] text-[#94A3B8]">
-                  {deadlineInfo.expired ? 'Date limite dépassée' : 'Ou absence avérée'}
+                  {deadlineInfo.expired
+                    ? t.matchDetail.deadlineExceeded
+                    : t.matchDetail.orConfirmedAbsence}
                 </span>
               </div>
 
@@ -1012,13 +1002,20 @@ export function MatchDetailView({
                           winnerSlot: 'p1',
                           adminUserId: currentUserId,
                         }),
-                      `Forfait déclaré : ${player1?.pseudo ?? 'Joueur 1'} qualifié (3-0).`
+                      interpolate(t.matchDetail.forfeitDeclaredMsg, {
+                        pseudo: player1?.pseudo ?? t.matchDetail.player1Fallback,
+                        score: '3-0',
+                      })
                     )
                   }
                   className="min-h-[48px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                 >
                   <Check className="w-4 h-4 text-[#34D399]" />
-                  <span>Forfait · Vainqueur {player1?.pseudo}</span>
+                  <span>
+                    {interpolate(t.matchDetail.forfeitWinnerBtn, {
+                      pseudo: player1?.pseudo ?? t.matchDetail.player1Fallback,
+                    })}
+                  </span>
                 </button>
 
                 <button
@@ -1034,31 +1031,34 @@ export function MatchDetailView({
                           winnerSlot: 'p2',
                           adminUserId: currentUserId,
                         }),
-                      `Forfait déclaré : ${player2?.pseudo ?? 'Joueur 2'} qualifié (0-3).`
+                      interpolate(t.matchDetail.forfeitDeclaredMsg, {
+                        pseudo: player2?.pseudo ?? t.matchDetail.player2Fallback,
+                        score: '0-3',
+                      })
                     )
                   }
                   className="min-h-[48px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                 >
                   <Check className="w-4 h-4 text-[#34D399]" />
-                  <span>Forfait · Vainqueur {player2?.pseudo}</span>
+                  <span>
+                    {interpolate(t.matchDetail.forfeitWinnerBtn, {
+                      pseudo: player2?.pseudo ?? t.matchDetail.player2Fallback,
+                    })}
+                  </span>
                 </button>
               </div>
             </div>
           )}
 
-        {/* Recours unique sous 48h après décision admin (Étape C) */}
         {canRequestAppeal && !appealOpen && (
           <div className="bg-[#050B24]/75 rounded-2xl p-4 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-[#B8C4E0]">
-              Désaccord avec la décision de l’administrateur ? Vous disposez d’un{' '}
-              <span className="text-white font-semibold">recours unique</span> sous 48 h.
-            </div>
+            <div className="text-xs text-[#B8C4E0]">{t.matchDetail.appealPromptText}</div>
             <button
               type="button"
               onClick={() => setAppealOpen(true)}
               className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white shrink-0"
             >
-              Demander un recours
+              {t.matchDetail.requestAppealBtn}
             </button>
           </div>
         )}
@@ -1069,10 +1069,11 @@ export function MatchDetailView({
             className="bg-[#050B24]/75 rounded-2xl p-4 border border-[#FFE600]/40 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <div className="text-sm font-bold text-white">Demander un recours (unique)</div>
+              <div className="text-sm font-bold text-white">{t.matchDetail.appealModalTitle}</div>
               <button
                 type="button"
                 onClick={() => setAppealOpen(false)}
+                aria-label={t.common.close}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#B8C4E0] hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -1083,13 +1084,13 @@ export function MatchDetailView({
               required
               value={appealReason}
               onChange={(e) => setAppealReason(e.target.value)}
-              placeholder="Expliquez pourquoi vous contestez la décision..."
+              placeholder={t.matchDetail.appealPlaceholder}
               className="w-full p-3 rounded-xl bg-[#091540] border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
             />
             <label className="min-h-[48px] px-4 rounded-xl bg-[#091540] border border-dashed border-white/15 hover:border-[#FFE600] text-xs text-[#CBD5E1] flex items-center justify-center gap-2 cursor-pointer">
               <Camera className="w-4 h-4 text-[#FFE600]" />
               <span className="truncate">
-                {appealProof ? appealProof.name : 'Joindre une nouvelle preuve (optionnel)'}
+                {appealProof ? appealProof.name : t.matchDetail.appealAttachProof}
               </span>
               <input
                 type="file"
@@ -1103,7 +1104,7 @@ export function MatchDetailView({
               disabled={loading}
               className="w-full min-h-[48px] rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold"
             >
-              Envoyer mon recours
+              {t.matchDetail.sendAppealBtn}
             </button>
           </form>
         )}
@@ -1118,7 +1119,7 @@ export function MatchDetailView({
               className="w-full min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <Edit3 className="w-4 h-4" />
-              <span>Corriger le score (Admin)</span>
+              <span>{t.matchDetail.editScoreAdmin}</span>
             </button>
           )}
       </div>

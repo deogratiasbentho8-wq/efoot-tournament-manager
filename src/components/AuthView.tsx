@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Lock, Mail, User as UserIcon } from 'lucide-react';
+import { translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 interface AuthViewProps {
@@ -7,6 +8,7 @@ interface AuthViewProps {
 }
 
 export function AuthView({ onSuccess }: AuthViewProps) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,7 +23,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
     setInfoMessage(null);
 
     if (!isSupabaseConfigured || !supabase) {
-      setError('Configurez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY pour vous connecter.');
+      setError(t.errors.supabaseNotConfigured);
       return;
     }
 
@@ -36,7 +38,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
         onSuccess?.();
       } else {
         if (pseudo.trim().length < 2) {
-          throw new Error('Votre pseudo eFootball doit contenir au moins 2 caractères.');
+          throw new Error(t.errors.pseudoMinLength);
         }
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: email.trim(),
@@ -50,19 +52,12 @@ export function AuthView({ onSuccess }: AuthViewProps) {
         if (data.session) {
           onSuccess?.();
         } else {
-          setInfoMessage(
-            'Compte créé ! Vérifiez votre boîte mail si la confirmation d’e-mail est activée dans Supabase, puis connectez-vous.'
-          );
+          setInfoMessage(t.profile.signupEmailCheck);
           setMode('login');
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Une erreur est survenue.';
-      if (msg.includes('Invalid login credentials')) {
-        setError('E-mail ou mot de passe incorrect.');
-      } else {
-        setError(msg);
-      }
+      setError(translateErrorMessage(err, t, t.errors.generic));
     } finally {
       setLoading(false);
     }
@@ -73,12 +68,10 @@ export function AuthView({ onSuccess }: AuthViewProps) {
       <div className="hud-card rounded-2xl p-6">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white tracking-wide uppercase">
-            {mode === 'login' ? 'Connexion' : 'Créer un compte'}
+            {mode === 'login' ? t.profile.loginTitle : t.profile.signupTitle}
           </h1>
           <p className="text-sm text-[#A1A1AA] mt-1">
-            {mode === 'login'
-              ? 'Connectez-vous pour gérer vos tournois et valider vos scores.'
-              : 'Rejoignez la ligue avec votre pseudo eFootball.'}
+            {mode === 'login' ? t.profile.loginSubtitle : t.profile.signupSubtitle}
           </p>
         </div>
 
@@ -93,7 +86,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
               mode === 'login' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
-            Se connecter
+            {t.profile.tabSignIn}
           </button>
           <button
             type="button"
@@ -105,7 +98,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
               mode === 'signup' ? 'bg-[#FFE600] text-[#050B24] font-bold' : 'text-[#B8C4E0] hover:text-white'
             }`}
           >
-            S’inscrire
+            {t.profile.tabSignUp}
           </button>
         </div>
 
@@ -125,7 +118,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
           {mode === 'signup' && (
             <div>
               <label htmlFor="auth-pseudo" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-                Pseudo eFootball
+                {t.profile.pseudoLabel}
               </label>
               <div className="relative">
                 <UserIcon className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -135,7 +128,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                   required
                   value={pseudo}
                   onChange={(e) => setPseudo(e.target.value)}
-                  placeholder="Ex. KylianFC93"
+                  placeholder={t.profile.pseudoPlaceholder}
                   className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
                 />
               </div>
@@ -144,7 +137,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
 
           <div>
             <label htmlFor="auth-email" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-              Adresse e-mail
+              {t.profile.emailLabel}
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -155,7 +148,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="vous@exemple.com"
+                placeholder={t.profile.emailPlaceholder}
                 className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
@@ -163,7 +156,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
 
           <div>
             <label htmlFor="auth-password" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-              Mot de passe
+              {t.profile.passwordLabel}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -175,7 +168,7 @@ export function AuthView({ onSuccess }: AuthViewProps) {
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="6 caractères minimum"
+                placeholder={t.profile.passwordPlaceholder}
                 className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
@@ -187,10 +180,10 @@ export function AuthView({ onSuccess }: AuthViewProps) {
             className="w-full min-h-[48px] rounded-xl hud-btn-primary active:scale-[0.99] disabled:opacity-50 text-[#050B24] font-bold text-sm transition-all flex items-center justify-center"
           >
             {loading
-              ? 'Chargement...'
+              ? t.common.loading
               : mode === 'login'
-              ? 'Se connecter'
-              : 'Créer mon compte'}
+              ? t.profile.submitSignIn
+              : t.profile.submitSignUp}
           </button>
         </form>
       </div>

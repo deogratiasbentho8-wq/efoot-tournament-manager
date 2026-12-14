@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Image as ImageIcon, Smartphone, Square, X } from 'lucide-react';
+import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import { formatTournamentDate, formatTournamentType } from '../lib/formatters';
 import type { Tournament } from '../types/database';
 
@@ -61,6 +62,7 @@ export function ShareCardModal({
   approvedCount,
   onClose,
 }: ShareCardModalProps) {
+  const { lang, t } = useTranslation();
   const [aspect, setAspect] = useState<CardAspect>('square');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const remainingSpots = Math.max(0, tournament.max_players - approvedCount);
@@ -77,7 +79,6 @@ export function ShareCardModal({
     canvas.width = width;
     canvas.height = height;
 
-    // Fond officiel bleu nuit cobalt eFootball
     const bgGrad = ctx.createLinearGradient(0, 0, width, height);
     bgGrad.addColorStop(0, '#04081A');
     bgGrad.addColorStop(0.5, '#09194D');
@@ -85,7 +86,6 @@ export function ShareCardModal({
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Halo bleu royal + or eFootball subtil
     const radGrad = ctx.createRadialGradient(
       width * 0.85,
       height * 0.16,
@@ -99,14 +99,12 @@ export function ShareCardModal({
     ctx.fillStyle = radGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Lignes géométriques terrain
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(width / 2, height * 0.55, width * 0.34, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Carte principale
     const padX = 72;
     const padY = aspect === 'square' ? 72 : 160;
     const cardW = width - padX * 2;
@@ -121,40 +119,38 @@ export function ShareCardModal({
     drawRoundedRect(ctx, padX, padY, cardW, cardH, 36);
     ctx.stroke();
 
-    // En-tête marque
     const innerX = padX + 64;
     const innerW = cardW - 128;
     let cursorY = padY + 96;
 
     ctx.fillStyle = '#FFE600';
-    ctx.font = '700 28px "Chakra Petch", sans-serif';
-    ctx.fillText('eFOOT TOURNAMENT MANAGER', innerX, cursorY);
+    ctx.font = '700 28px "Orbitron", sans-serif';
+    ctx.fillText(t.shareCard.canvasHeader, innerX, cursorY);
 
     cursorY += 52;
     ctx.fillStyle = '#B8C4E0';
     ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(
-      `eFootball Mobile · ${formatTournamentType(tournament.format)} · En ligne`,
+      interpolate(t.shareCard.canvasSubheader, {
+        format: formatTournamentType(tournament.format, lang),
+      }),
       innerX,
       cursorY
     );
 
-    // Nom du tournoi
     cursorY += aspect === 'square' ? 110 : 170;
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 68px "Chakra Petch", sans-serif';
+    ctx.font = '700 64px "Orbitron", sans-serif';
     const titleLines = wrapText(ctx, tournament.name.toUpperCase(), innerW).slice(0, 3);
     titleLines.forEach((line) => {
       ctx.fillText(line, innerX, cursorY);
-      cursorY += 82;
+      cursorY += 80;
     });
 
-    // Blocs d'information (Date & Places restantes)
     const blockStartY =
       aspect === 'square' ? padY + cardH - 360 : padY + cardH - 540;
     const boxH = aspect === 'square' ? 140 : 165;
 
-    // Bloc Date
     ctx.fillStyle = '#050B24';
     drawRoundedRect(ctx, innerX, blockStartY, innerW, boxH, 24);
     ctx.fill();
@@ -164,16 +160,15 @@ export function ShareCardModal({
 
     ctx.fillStyle = '#B8C4E0';
     ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('DATE DE DÉBUT', innerX + 36, blockStartY + 52);
+    ctx.fillText(t.shareCard.canvasStartDate, innerX + 36, blockStartY + 52);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 36px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(
-      formatTournamentDate(tournament.start_date),
+      formatTournamentDate(tournament.start_date, lang),
       innerX + 36,
       blockStartY + 108
     );
 
-    // Bloc Places restantes + Entrée gratuite
     const row2Y = blockStartY + boxH + 24;
     const halfW = (innerW - 24) / 2;
 
@@ -184,7 +179,7 @@ export function ShareCardModal({
 
     ctx.fillStyle = '#B8C4E0';
     ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('PLACES RESTANTES', innerX + 32, row2Y + 52);
+    ctx.fillText(t.shareCard.canvasSpotsLeft, innerX + 32, row2Y + 52);
     ctx.fillStyle = remainingSpots > 0 ? '#FFE600' : '#F87171';
     ctx.font = '700 40px "JetBrains Mono", monospace';
     ctx.fillText(
@@ -193,7 +188,6 @@ export function ShareCardModal({
       row2Y + 110
     );
 
-    // Bloc Récompense
     const rightX = innerX + halfW + 24;
     ctx.fillStyle = '#050B24';
     drawRoundedRect(ctx, rightX, row2Y, halfW, boxH, 24);
@@ -202,17 +196,19 @@ export function ShareCardModal({
 
     ctx.fillStyle = '#B8C4E0';
     ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('RÉCOMPENSE', rightX + 32, row2Y + 52);
+    ctx.fillText(t.shareCard.canvasReward, rightX + 32, row2Y + 52);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
-    const rewardText = (tournament.reward_text?.trim() || 'Titre de champion').slice(0, 22);
+    const rewardText = (tournament.reward_text?.trim() || t.common.championTitleDefault).slice(
+      0,
+      22
+    );
     ctx.fillText(rewardText, rightX + 32, row2Y + 108);
 
-    // Pied de carte
     ctx.fillStyle = '#FFE600';
     ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('ENTRÉE GRATUITE · INSCRIPTIONS OUVERTES', innerX, padY + cardH - 46);
-  }, [open, aspect, tournament, approvedCount, remainingSpots]);
+    ctx.fillText(t.shareCard.canvasFooter, innerX, padY + cardH - 46);
+  }, [open, aspect, tournament, approvedCount, remainingSpots, lang, t]);
 
   if (!open) return null;
 
@@ -226,7 +222,7 @@ export function ShareCardModal({
       .toLowerCase()
       .replace(/[^a-z0-9]+/gi, '-')
       .replace(/^-|-$/g, '');
-    a.download = `${safeName || 'tournoi'}-${aspect}.png`;
+    a.download = `${safeName || 'tournament'}-${aspect}.png`;
     a.click();
   };
 
@@ -242,13 +238,13 @@ export function ShareCardModal({
           <div className="flex items-center gap-2">
             <ImageIcon className="w-5 h-5 text-[#FFE600]" />
             <h2 id="share-card-title" className="text-base font-bold text-white">
-              Image à partager
+              {t.shareCard.title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t.common.close}
             className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#B8C4E0] hover:text-white -mr-2"
           >
             <X className="w-5 h-5" />
@@ -256,7 +252,6 @@ export function ShareCardModal({
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
-          {/* Sélecteur de format */}
           <div className="grid grid-cols-2 gap-1 p-1 bg-[#050B24] rounded-xl border border-white/[0.08]">
             <button
               type="button"
@@ -268,7 +263,7 @@ export function ShareCardModal({
               }`}
             >
               <Square className="w-4 h-4" />
-              <span>Format Carré (1:1)</span>
+              <span>{t.shareCard.squareBtn}</span>
             </button>
             <button
               type="button"
@@ -280,7 +275,7 @@ export function ShareCardModal({
               }`}
             >
               <Smartphone className="w-4 h-4" />
-              <span>Format Story (9:16)</span>
+              <span>{t.shareCard.storyBtn}</span>
             </button>
           </div>
 
@@ -299,7 +294,7 @@ export function ShareCardModal({
             className="w-full min-h-[48px] rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" />
-            <span>Télécharger l’image (.png)</span>
+            <span>{t.shareCard.downloadPng}</span>
           </button>
         </div>
       </div>

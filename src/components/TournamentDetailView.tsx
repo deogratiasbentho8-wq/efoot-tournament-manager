@@ -18,13 +18,14 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { hasTournamentAdminAccess } from '../lib/admin';
 import {
+  formatMatchRoundLabel,
   formatRegistrationMode,
   formatTournamentDate,
   formatTournamentStatus,
   formatTournamentType,
-  getKnockoutRoundLabel,
 } from '../lib/formatters';
 import {
   fetchProfiles,
@@ -76,6 +77,7 @@ export function TournamentDetailView({
   onSelectPublicProfile,
 }: TournamentDetailViewProps) {
   const { user, profile } = useAuth();
+  const { lang, t } = useTranslation();
   const [bundle, setBundle] = useState<TournamentBundle | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,18 +89,15 @@ export function TournamentDetailView({
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
 
-  // Partage & Image à partager (Étape E)
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
-  // Auto-inscription joueur
   const [regPseudo, setRegPseudo] = useState('');
   const [regTeam, setRegTeam] = useState('');
   const [regLoading, setRegLoading] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
 
-  // Édition infos admin
   const [editingInfo, setEditingInfo] = useState(false);
   const [editStartDate, setEditStartDate] = useState('');
   const [editReward, setEditReward] = useState('');
@@ -107,7 +106,6 @@ export function TournamentDetailView({
   const [savingInfo, setSavingInfo] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
 
-  // Dates limites par tour (Étape B)
   const [deadlineInputs, setDeadlineInputs] = useState<Record<string, string>>({});
   const [savingDeadlineKey, setSavingDeadlineKey] = useState<string | null>(null);
   const [deadlineMsg, setDeadlineMsg] = useState<string | null>(null);
@@ -128,7 +126,6 @@ export function TournamentDetailView({
       setBundle(detail);
       setProfiles(profs);
 
-      // Pré-remplir les inputs de dates limites existants
       const initialDeadlines: Record<string, string> = {};
       detail.roundDeadlines.forEach((d) => {
         const key = `${d.group_label || ''}::${d.round}`;
@@ -155,11 +152,11 @@ export function TournamentDetailView({
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de charger le tournoi.');
+      setError(translateErrorMessage(err, t, t.errors.tournamentLoad));
     } finally {
       setLoading(false);
     }
-  }, [tournamentId]);
+  }, [tournamentId, t]);
 
   useEffect(() => {
     setLoading(true);
@@ -187,7 +184,7 @@ export function TournamentDetailView({
       await finishTournament(bundle.tournament.id);
       await handleRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de clôturer le tournoi.');
+      setError(translateErrorMessage(err, t, t.errors.tournamentClose));
     } finally {
       setFinishing(false);
     }
@@ -208,7 +205,7 @@ export function TournamentDetailView({
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2500);
     } catch {
-      setError('Impossible de copier le lien dans le presse-papier.');
+      setError(t.errors.copyFailed);
     }
   };
 
@@ -219,12 +216,12 @@ export function TournamentDetailView({
     setRegSuccess(null);
 
     if (profile?.is_banned) {
-      setRegError('Votre compte est suspendu et ne peut pas s’inscrire à un tournoi.');
+      setRegError(t.errors.accountBannedRegister);
       return;
     }
 
     if (!regPseudo.trim() || !regTeam.trim()) {
-      setRegError('Renseignez votre pseudo eFootball et votre équipe.');
+      setRegError(t.errors.missingPseudoAndTeam);
       return;
     }
 
@@ -239,22 +236,13 @@ export function TournamentDetailView({
       });
       setRegSuccess(
         created.registration_status === 'pending'
-          ? 'Votre demande d’inscription a bien été envoyée à l’administrateur.'
-          : 'Inscription confirmée ! Votre place est réservée.'
+          ? t.tournaments.regPending
+          : t.tournaments.regConfirmed
       );
       setRegTeam('');
       await handleRefresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Impossible de finaliser l’inscription.';
-      if (msg.includes('players_tournament_pseudo_unique')) {
-        setRegError('Ce pseudo eFootball est déjà utilisé dans ce tournoi.');
-      } else if (msg.includes('idx_players_tournament_user_unique')) {
-        setRegError('Vous êtes déjà inscrit à ce tournoi.');
-      } else if (msg.includes('complet')) {
-        setRegError('Ce tournoi est complet.');
-      } else {
-        setRegError(msg);
-      }
+      setRegError(translateErrorMessage(err, t, t.errors.registrationFailed));
     } finally {
       setRegLoading(false);
     }
@@ -266,10 +254,10 @@ export function TournamentDetailView({
     setRegLoading(true);
     try {
       await removePlayerFromTournament(playerId);
-      setRegSuccess('Votre inscription a été annulée.');
+      setRegSuccess(null);
       await handleRefresh();
     } catch (err) {
-      setRegError(err instanceof Error ? err.message : 'Impossible d’annuler l’inscription.');
+      setRegError(translateErrorMessage(err, t, t.errors.withdrawFailed));
     } finally {
       setRegLoading(false);
     }
@@ -300,7 +288,7 @@ export function TournamentDetailView({
       setEditingInfo(false);
       await handleRefresh();
     } catch (err) {
-      setInfoError(err instanceof Error ? err.message : 'Impossible d’enregistrer les informations.');
+      setInfoError(translateErrorMessage(err, t, t.errors.saveInfoFailed));
     } finally {
       setSavingInfo(false);
     }
@@ -324,12 +312,10 @@ export function TournamentDetailView({
         groupLabel,
         deadlineAt: val,
       });
-      setDeadlineMsg('Date limite enregistrée pour ce tour.');
+      setDeadlineMsg(t.tournaments.deadlineSaved);
       await handleRefresh();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Impossible d’enregistrer la date limite.'
-      );
+      setError(translateErrorMessage(err, t, t.errors.saveDeadlineFailed));
     } finally {
       setSavingDeadlineKey(null);
     }
@@ -354,7 +340,7 @@ export function TournamentDetailView({
           className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#B8C4E0] hover:text-white"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Retour aux tournois</span>
+          <span>{t.tournaments.backToTournaments}</span>
         </button>
         <div className="hud-card rounded-2xl p-6 border-[#EF4444]/40 text-sm text-[#FCA5A5]">
           {error}
@@ -368,7 +354,6 @@ export function TournamentDetailView({
   const { tournament, players, matches, standings } = bundle;
   const isAdmin = hasTournamentAdminAccess(user, tournament.created_by);
 
-  // Page de match dédiée
   const selectedMatch = selectedMatchId
     ? matches.find((m) => m.id === selectedMatchId) ?? null
     : null;
@@ -394,7 +379,6 @@ export function TournamentDetailView({
     );
   }
 
-  // Page joueur dédiée (ou profil public si user_id lié)
   if (selectedPlayerId && playersMap.has(selectedPlayerId)) {
     const selectedPlayer = playersMap.get(selectedPlayerId)!;
     return (
@@ -421,20 +405,23 @@ export function TournamentDetailView({
   const isFull = approvedPlayers.length >= tournament.max_players;
   const registrationMode = tournament.registration_mode ?? 'automatic';
 
-  // Lien d'invitation contenant l'ID du joueur connecté qui partage (Étape E)
   const shareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/?tournoi=${tournament.id}${
           user ? `&ref=${encodeURIComponent(user.id)}` : ''
         }`
       : '';
-  const whatsappText = `Rejoins le tournoi eFootball Mobile "${tournament.name}" (${approvedPlayers.length}/${tournament.max_players} places) : ${shareUrl}`;
+  const whatsappText = interpolate(t.tournaments.whatsappInviteText, {
+    name: tournament.name,
+    current: approvedPlayers.length,
+    max: tournament.max_players,
+    url: shareUrl,
+  });
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
   const allMatchesFinished =
     matches.length > 0 && matches.every((m) => m.status === 'finished' || m.status === 'cancelled');
 
-  // Liste des tours distincts pour le calendrier des dates limites (Étape B)
   const koMatches = matches.filter(
     (m) => tournament.format === 'knockout' || (tournament.format === 'groups_knockout' && !m.group_label)
   );
@@ -449,28 +436,29 @@ export function TournamentDetailView({
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
 
-    let label = '';
-    if (tournament.format === 'league') {
-      label = `Journée ${m.round}`;
-    } else if (tournament.format === 'groups_knockout' && m.group_label) {
-      label = `Groupe ${m.group_label} · Journée ${m.round}`;
-    } else {
-      label = getKnockoutRoundLabel(Math.max(0, maxKoRound - m.round));
-    }
+    const label = formatMatchRoundLabel(
+      tournament.format,
+      m.round,
+      m.group_label,
+      maxKoRound,
+      lang
+    );
     roundSlots.push({ key, round: m.round, groupLabel, label });
   });
 
   const tabs: { id: DetailTab; label: string }[] = [
-    { id: 'info', label: 'Infos et règlement' },
-    { id: 'participants', label: `Participants (${approvedPlayers.length})` },
-    { id: 'matches', label: 'Matchs' },
-    { id: 'bracket', label: 'Bracket' },
-    { id: 'standings', label: 'Classement' },
+    { id: 'info', label: t.tournaments.tabs.info },
+    {
+      id: 'participants',
+      label: interpolate(t.tournaments.tabs.participants, { count: approvedPlayers.length }),
+    },
+    { id: 'matches', label: t.tournaments.tabs.matches },
+    { id: 'bracket', label: t.tournaments.tabs.bracket },
+    { id: 'standings', label: t.tournaments.tabs.standings },
   ];
 
   return (
     <div className="space-y-5 animate-enter">
-      {/* Barre retour + clôturer */}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -478,7 +466,7 @@ export function TournamentDetailView({
           className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#B8C4E0] hover:text-white pr-3"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Tournois</span>
+          <span>{t.nav.tournaments}</span>
         </button>
 
         {isAdmin && tournament.status === 'ongoing' && (
@@ -493,7 +481,7 @@ export function TournamentDetailView({
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{finishing ? 'Clôture...' : 'Clôturer le tournoi'}</span>
+            <span>{finishing ? t.tournaments.closing : t.tournaments.closeTournament}</span>
           </button>
         )}
       </div>
@@ -504,7 +492,6 @@ export function TournamentDetailView({
         </div>
       )}
 
-      {/* En-tête complet du tournoi */}
       <section className="hud-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
           <div className="min-w-0">
@@ -518,10 +505,10 @@ export function TournamentDetailView({
                     : 'text-[#94A3B8]'
                 }
               >
-                {formatTournamentStatus(tournament.status)}
+                {formatTournamentStatus(tournament.status, lang)}
               </span>
               <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-              <span className="text-[#CBD5E1]">{formatTournamentType(tournament.format)}</span>
+              <span className="text-[#CBD5E1]">{formatTournamentType(tournament.format, lang)}</span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-wide uppercase">
@@ -529,7 +516,6 @@ export function TournamentDetailView({
             </h1>
           </div>
 
-          {/* Boutons de partage + Image promo */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
@@ -539,12 +525,12 @@ export function TournamentDetailView({
               {copiedLink ? (
                 <>
                   <Check className="w-4 h-4 text-[#34D399]" />
-                  <span className="text-[#34D399]">Lien copié</span>
+                  <span className="text-[#34D399]">{t.common.linkCopied}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4 text-[#B8C4E0]" />
-                  <span>Copier le lien</span>
+                  <span>{t.common.copyLink}</span>
                 </>
               )}
             </button>
@@ -556,7 +542,7 @@ export function TournamentDetailView({
               className="min-h-[48px] px-3.5 rounded-xl bg-[#34D399]/12 hover:bg-[#34D399]/22 border border-[#34D399]/35 text-xs sm:text-sm font-semibold text-[#34D399] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Share2 className="w-4 h-4" />
-              <span>Partager sur WhatsApp</span>
+              <span>{t.common.shareWhatsapp}</span>
             </a>
 
             <button
@@ -565,17 +551,16 @@ export function TournamentDetailView({
               className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/80 hover:bg-[#0D1B4C] border border-[#FFE600]/30 text-xs sm:text-sm font-semibold text-[#FFE600] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <ImageIcon className="w-4 h-4" />
-              <span>Image promo</span>
+              <span>{t.tournaments.promoImage}</span>
             </button>
           </div>
         </div>
 
-        {/* Métadonnées clés */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Gamepad2 className="w-3.5 h-3.5 text-[#FFE600]" />
-              <span>Jeu</span>
+              <span>{t.tournaments.metaGame}</span>
             </div>
             <div className="text-xs sm:text-sm font-semibold text-white mt-1 truncate">
               eFootball Mobile
@@ -585,7 +570,7 @@ export function TournamentDetailView({
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Users className="w-3.5 h-3.5 text-[#FFE600]" />
-              <span>Places</span>
+              <span>{t.tournaments.metaSpots}</span>
             </div>
             <div className="font-mono-num text-xs sm:text-sm font-semibold text-white mt-1">
               {approvedPlayers.length}/{tournament.max_players}
@@ -595,43 +580,44 @@ export function TournamentDetailView({
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5 text-[#FFE600]" />
-              <span>Date de début</span>
+              <span>{t.tournaments.metaStartDate}</span>
             </div>
             <div className="text-xs sm:text-sm font-semibold text-white mt-1 truncate">
-              {formatTournamentDate(tournament.start_date)}
+              {formatTournamentDate(tournament.start_date, lang)}
             </div>
           </div>
 
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Globe className="w-3.5 h-3.5 text-[#FFE600]" />
-              <span>Lieu</span>
+              <span>{t.tournaments.metaLocation}</span>
             </div>
-            <div className="text-xs sm:text-sm font-semibold text-white mt-1">En ligne</div>
+            <div className="text-xs sm:text-sm font-semibold text-white mt-1">
+              {t.common.online}
+            </div>
           </div>
 
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Ticket className="w-3.5 h-3.5 text-[#34D399]" />
-              <span>Entrée</span>
+              <span>{t.tournaments.metaEntry}</span>
             </div>
             <div className="text-xs sm:text-sm font-semibold text-[#34D399] mt-1">
-              Entrée gratuite
+              {t.common.freeEntry}
             </div>
           </div>
 
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
             <div className="text-[11px] text-[#94A3B8] flex items-center gap-1">
               <Trophy className="w-3.5 h-3.5 text-[#FFE600]" />
-              <span>Récompense</span>
+              <span>{t.tournaments.metaReward}</span>
             </div>
             <div className="text-xs sm:text-sm font-semibold text-white mt-1 truncate">
-              {tournament.reward_text?.trim() || 'Titre de champion'}
+              {tournament.reward_text?.trim() || t.common.championTitleDefault}
             </div>
           </div>
         </div>
 
-        {/* Bloc d'inscription joueur lorsque les inscriptions sont ouvertes */}
         {tournament.status === 'draft' && (
           <div className="pt-2 border-t border-white/[0.08] space-y-3">
             {regError && (
@@ -663,10 +649,10 @@ export function TournamentDetailView({
                     </div>
                     <div className="text-xs text-[#B8C4E0]">
                       {myPlayer.registration_status === 'pending'
-                        ? 'Demande en attente de validation par l’administrateur'
+                        ? t.tournaments.regPending
                         : myPlayer.registration_status === 'rejected'
-                        ? 'Votre demande d’inscription a été refusée'
-                        : 'Inscrit · Votre place est réservée'}
+                        ? t.tournaments.regRejected
+                        : t.tournaments.regConfirmed}
                     </div>
                   </div>
                 </div>
@@ -678,16 +664,16 @@ export function TournamentDetailView({
                     onClick={() => handleWithdraw(myPlayer.id)}
                     className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-[#FCA5A5] shrink-0 transition-colors"
                   >
-                    {regLoading ? 'Annulation...' : 'Annuler mon inscription'}
+                    {regLoading ? t.tournaments.cancelling : t.tournaments.withdraw}
                   </button>
                 )}
               </div>
             ) : !user ? (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#050B24]/80 rounded-xl p-3.5 border border-white/[0.08]">
                 <div className="text-xs sm:text-sm text-[#CBD5E1]">
-                  Mode d’inscription :{' '}
+                  {t.tournaments.regModeLabel}{' '}
                   <span className="font-semibold text-white">
-                    {formatRegistrationMode(registrationMode)}
+                    {formatRegistrationMode(registrationMode, lang)}
                   </span>
                 </div>
                 <button
@@ -696,28 +682,35 @@ export function TournamentDetailView({
                   className="min-h-[48px] px-5 rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>Se connecter pour s’inscrire</span>
+                  <span>{t.tournaments.signInToRegister}</span>
                 </button>
               </div>
             ) : profile?.is_banned ? (
               <div className="p-3.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-sm text-[#FCA5A5] text-center">
-                Votre compte est suspendu ({profile.banned_reason || 'décision admin'}). Inscription impossible.
+                {interpolate(t.tournaments.bannedCannotRegister, {
+                  reason: profile.banned_reason || t.tournaments.defaultBanReason,
+                })}
               </div>
             ) : isFull && registrationMode === 'automatic' ? (
               <div className="p-3.5 rounded-xl bg-[#050B24]/80 border border-white/[0.08] text-sm text-[#B8C4E0] text-center">
-                Tournoi complet ({approvedPlayers.length}/{tournament.max_players} places occupées).
+                {interpolate(t.tournaments.fullBanner, {
+                  current: approvedPlayers.length,
+                  max: tournament.max_players,
+                })}
               </div>
             ) : (
               <form onSubmit={handleRegister} className="space-y-3">
                 <div className="flex items-center justify-between text-xs text-[#B8C4E0]">
                   <span>
-                    Inscription :{' '}
+                    {t.tournaments.regModeLabel}{' '}
                     <span className="text-white font-medium">
-                      {formatRegistrationMode(registrationMode)}
+                      {formatRegistrationMode(registrationMode, lang)}
                     </span>
                   </span>
                   <span className="font-mono-num">
-                    {Math.max(0, tournament.max_players - approvedPlayers.length)} place(s) restante(s)
+                    {interpolate(t.tournaments.spotsRemaining, {
+                      count: Math.max(0, tournament.max_players - approvedPlayers.length),
+                    })}
                   </span>
                 </div>
 
@@ -727,8 +720,8 @@ export function TournamentDetailView({
                     required
                     value={regPseudo}
                     onChange={(e) => setRegPseudo(e.target.value)}
-                    placeholder="Pseudo eFootball"
-                    aria-label="Pseudo eFootball"
+                    placeholder={t.tournaments.pseudoPlaceholder}
+                    aria-label={t.tournaments.pseudoPlaceholder}
                     className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
                   />
                   <input
@@ -736,8 +729,8 @@ export function TournamentDetailView({
                     required
                     value={regTeam}
                     onChange={(e) => setRegTeam(e.target.value)}
-                    placeholder="Équipe / Club (ex. Real Madrid)"
-                    aria-label="Équipe ou club"
+                    placeholder={t.tournaments.teamPlaceholder}
+                    aria-label={t.tournaments.teamPlaceholder}
                     className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
                   />
                   <button
@@ -748,10 +741,10 @@ export function TournamentDetailView({
                     <UserPlus className="w-4 h-4" />
                     <span>
                       {regLoading
-                        ? 'Envoi...'
+                        ? t.tournaments.sending
                         : registrationMode === 'on_request'
-                        ? 'Demander à m’inscrire'
-                        : 'M’inscrire'}
+                        ? t.tournaments.requestJoin
+                        : t.tournaments.joinNow}
                     </span>
                   </button>
                 </div>
@@ -761,7 +754,6 @@ export function TournamentDetailView({
         )}
       </section>
 
-      {/* 5 onglets horizontaux */}
       <div className="hud-card rounded-xl p-1 overflow-x-auto no-scrollbar">
         <div className="flex sm:grid sm:grid-cols-5 gap-1 min-w-max sm:min-w-0">
           {tabs.map((tab) => (
@@ -781,13 +773,12 @@ export function TournamentDetailView({
         </div>
       </div>
 
-      {/* Onglet 1 : Infos et règlement */}
       {activeTab === 'info' && (
         <div className="space-y-4 animate-enter">
           <div className="hud-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-bold text-white uppercase tracking-wide">
-                Informations générales
+                {t.tournaments.generalInfo}
               </h2>
               {isAdmin && !editingInfo && (
                 <button
@@ -796,7 +787,7 @@ export function TournamentDetailView({
                   className="min-h-[48px] px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                 >
                   <Edit3 className="w-4 h-4" />
-                  <span>Modifier</span>
+                  <span>{t.common.edit}</span>
                 </button>
               )}
             </div>
@@ -812,7 +803,7 @@ export function TournamentDetailView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                      Date et heure de début
+                      {t.tournaments.startDatetimeLabel}
                     </label>
                     <input
                       type="datetime-local"
@@ -823,41 +814,45 @@ export function TournamentDetailView({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                      Mode d’inscription
+                      {t.createTournament.regModeLabel}
                     </label>
                     <select
                       value={editRegMode}
                       onChange={(e) => setEditRegMode(e.target.value as RegistrationMode)}
                       className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
                     >
-                      <option value="automatic">Automatique (place réservée)</option>
-                      <option value="on_request">Sur demande (validation admin)</option>
+                      <option value="automatic">
+                        {t.statuses.registration.automatic}
+                      </option>
+                      <option value="on_request">
+                        {t.statuses.registration.on_requestFull}
+                      </option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                    Récompense du champion
+                    {t.tournaments.rewardLabel}
                   </label>
                   <input
                     type="text"
                     value={editReward}
                     onChange={(e) => setEditReward(e.target.value)}
-                    placeholder="Ex. Carte cadeau / Titre de champion"
+                    placeholder={t.tournaments.rewardPlaceholder}
                     className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                    Règlement du tournoi
+                    {t.tournaments.rulesLabel}
                   </label>
                   <textarea
                     rows={5}
                     value={editRules}
                     onChange={(e) => setEditRules(e.target.value)}
-                    placeholder="Durée des matchs, conditions, fair-play..."
+                    placeholder={t.tournaments.rulesPlaceholder}
                     className="w-full p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
                   />
                 </div>
@@ -868,40 +863,43 @@ export function TournamentDetailView({
                     onClick={() => setEditingInfo(false)}
                     className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-[#E2E8F0]"
                   >
-                    Annuler
+                    {t.common.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={savingInfo}
                     className="min-h-[48px] px-5 rounded-xl hud-btn-primary text-sm font-bold text-[#050B24]"
                   >
-                    {savingInfo ? 'Enregistrement...' : 'Enregistrer'}
+                    {savingInfo ? t.common.saving : t.common.save}
                   </button>
                 </div>
               </form>
             ) : (
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
-                  <dt className="text-xs text-[#94A3B8]">Jeu & plateforme</dt>
-                  <dd className="font-semibold text-white mt-0.5">eFootball Mobile · En ligne</dd>
-                </div>
-                <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
-                  <dt className="text-xs text-[#94A3B8]">Format & inscriptions</dt>
+                  <dt className="text-xs text-[#94A3B8]">{t.tournaments.gameAndPlatform}</dt>
                   <dd className="font-semibold text-white mt-0.5">
-                    {formatTournamentType(tournament.format)} ·{' '}
-                    {formatRegistrationMode(registrationMode)}
+                    {t.tournaments.gameAndPlatformValue}
                   </dd>
                 </div>
                 <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
-                  <dt className="text-xs text-[#94A3B8]">Date de début</dt>
+                  <dt className="text-xs text-[#94A3B8]">{t.tournaments.formatAndReg}</dt>
                   <dd className="font-semibold text-white mt-0.5">
-                    {formatTournamentDate(tournament.start_date)}
+                    {formatTournamentType(tournament.format, lang)} ·{' '}
+                    {formatRegistrationMode(registrationMode, lang)}
                   </dd>
                 </div>
                 <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
-                  <dt className="text-xs text-[#94A3B8]">Entrée & récompense</dt>
+                  <dt className="text-xs text-[#94A3B8]">{t.tournaments.metaStartDate}</dt>
                   <dd className="font-semibold text-white mt-0.5">
-                    Entrée gratuite · {tournament.reward_text?.trim() || 'Titre de champion'}
+                    {formatTournamentDate(tournament.start_date, lang)}
+                  </dd>
+                </div>
+                <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
+                  <dt className="text-xs text-[#94A3B8]">{t.tournaments.entryAndReward}</dt>
+                  <dd className="font-semibold text-white mt-0.5">
+                    {t.common.freeEntry} ·{' '}
+                    {tournament.reward_text?.trim() || t.common.championTitleDefault}
                   </dd>
                 </div>
               </dl>
@@ -909,16 +907,16 @@ export function TournamentDetailView({
           </div>
 
           <div className="hud-card rounded-2xl p-5 space-y-2.5">
-            <h2 className="text-base font-bold text-white uppercase tracking-wide">Règlement</h2>
+            <h2 className="text-base font-bold text-white uppercase tracking-wide">
+              {t.tournaments.rulesTitle}
+            </h2>
             <p className="text-sm text-[#CBD5E1] whitespace-pre-line leading-relaxed">
-              {tournament.rules_text?.trim() ||
-                'Matchs en ligne 1 contre 1 sur eFootball Mobile. Chaque joueur déclare son score avec capture d’écran obligatoire. Respect des dates limites par tour (possibilité de demander +48 h ou de signaler un adversaire inactif).'}
+              {tournament.rules_text?.trim() || t.tournaments.defaultRules}
             </p>
           </div>
         </div>
       )}
 
-      {/* Onglet 2 : Participants */}
       {activeTab === 'participants' &&
         (tournament.status === 'draft' ? (
           <DraftLobbySection
@@ -935,14 +933,16 @@ export function TournamentDetailView({
               <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#FFE600]" />
                 <span>
-                  Participants ({approvedPlayers.length}/{tournament.max_players})
+                  {interpolate(t.tournaments.tabs.participants, {
+                    count: `${approvedPlayers.length}/${tournament.max_players}`,
+                  })}
                 </span>
               </h2>
             </div>
 
             {approvedPlayers.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#B8C4E0]">
-                Aucun participant enregistré.
+                {t.tournaments.noParticipants}
               </div>
             ) : (
               <ul className="divide-y divide-white/[0.08]">
@@ -966,7 +966,7 @@ export function TournamentDetailView({
                         </div>
                       </div>
                       <span className="text-xs text-[#FFE600] font-semibold shrink-0">
-                        Fiche joueur
+                        {t.tournaments.playerCard}
                       </span>
                     </button>
                   </li>
@@ -976,11 +976,10 @@ export function TournamentDetailView({
           </div>
         ))}
 
-      {/* Onglet 3 : Matchs & Calendrier avec dates limites (Étape B) */}
       {activeTab === 'matches' &&
         (tournament.status === 'draft' ? (
           <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#B8C4E0] animate-enter">
-            Les matchs et dates limites seront générés dès le lancement du tournoi.
+            {t.tournaments.draftMatchesNotice}
           </div>
         ) : (
           <div className="space-y-5 animate-enter">
@@ -989,7 +988,7 @@ export function TournamentDetailView({
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
                     <CalendarClock className="w-4 h-4 text-[#FFE600]" />
-                    <span>Dates limites par tour (Admin)</span>
+                    <span>{t.tournaments.roundDeadlinesAdmin}</span>
                   </h2>
                 </div>
 
@@ -1026,7 +1025,7 @@ export function TournamentDetailView({
                           }
                           className="min-h-[48px] px-3.5 rounded-xl hud-btn-primary disabled:opacity-40 text-[#050B24] text-xs font-bold shrink-0"
                         >
-                          {savingDeadlineKey === slot.key ? '...' : 'Appliquer'}
+                          {savingDeadlineKey === slot.key ? '...' : t.common.apply}
                         </button>
                       </div>
                     </div>
@@ -1044,15 +1043,14 @@ export function TournamentDetailView({
           </div>
         ))}
 
-      {/* Onglet 4 : Bracket */}
       {activeTab === 'bracket' &&
         (tournament.status === 'draft' ? (
           <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#B8C4E0] animate-enter">
-            Le bracket sera disponible dès le lancement du tournoi.
+            {t.tournaments.draftBracketNotice}
           </div>
         ) : tournament.format === 'league' ? (
           <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#B8C4E0] animate-enter">
-            Ce tournoi se joue au format Championnat : consultez l’onglet Classement et l’onglet Matchs.
+            {t.tournaments.leagueBracketNotice}
           </div>
         ) : (
           <BracketView
@@ -1062,15 +1060,14 @@ export function TournamentDetailView({
           />
         ))}
 
-      {/* Onglet 5 : Classement */}
       {activeTab === 'standings' &&
         (tournament.status === 'draft' ? (
           <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#B8C4E0] animate-enter">
-            Le classement sera initialisé au lancement du tournoi.
+            {t.tournaments.draftStandingsNotice}
           </div>
         ) : tournament.format === 'knockout' ? (
           <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#B8C4E0] animate-enter">
-            Ce tournoi se joue en élimination directe : consultez l’onglet Bracket.
+            {t.tournaments.knockoutStandingsNotice}
           </div>
         ) : (
           <StandingsTable

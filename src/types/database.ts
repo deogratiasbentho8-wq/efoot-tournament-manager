@@ -13,10 +13,15 @@ export type AppealStatus = 'none' | 'pending' | 'resolved';
 export type NextSlot = 'p1' | 'p2';
 export type FormResult = 'V' | 'N' | 'D';
 
+export type NewsCategory = 'update' | 'new_players' | 'event' | 'maintenance';
+export type SeasonStatus = 'registration' | 'ongoing' | 'finished';
+
 export interface Profile {
   id: string;
   pseudo: string;
   avatar_url: string | null;
+  city?: string | null;
+  university?: string | null;
   is_banned?: boolean;
   banned_reason?: string | null;
   banned_at?: string | null;
@@ -128,3 +133,79 @@ export interface StandingRow {
   db: number;
   pts: number;
 }
+
+export interface EfootballNewsItem {
+  id: string;
+  gid: string;
+  title_fr: string;
+  title_en: string;
+  summary_fr: string;
+  summary_en: string;
+  category: NewsCategory;
+  source_url: string | null;
+  published_at: string;
+  is_hidden: boolean;
+  is_manual: boolean;
+  created_at?: string;
+}
+
+export interface Season {
+  id: string;
+  slug: string;
+  season_number: number;
+  title: string;
+  status: SeasonStatus;
+  min_players: number;
+  max_players: number;
+  rules_text?: string | null;
+  reward_text?: string | null;
+  champion_player_id?: string | null;
+  runner_up_player_id?: string | null;
+  third_player_id?: string | null;
+  created_by?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  created_at?: string;
+}
+
+export interface SeasonPlayer {
+  id: string;
+  season_id: string;
+  user_id: string | null;
+  pseudo: string;
+  team_name: string;
+  city: string;
+  university: string;
+  registration_status: RegistrationStatus;
+  created_at?: string;
+}
+
+export interface SeasonMatch {
+  id: string;
+  season_id: string;
+  round: number;
+  match_order: number;
+  player1_id: string;
+  player2_id: string;
+  score1: number | null;
+  score2: number | null;
+  status: MatchStatus;
+  p1_score1?: number | null;
+  p1_score2?: number | null;
+  p1_proof_url?: string | null;
+  p1_submitted_at?: string | null;
+  p2_score1?: number | null;
+  p2_score2?: number | null;
+  p2_proof_url?: string | null;
+  p2_submitted_at?: string | null;
+  dispute_reason?: string | null;
+  disputed_by?: string | null;
+  submitted_by?: string | null;
+  confirmed_by?: string | null;
+  admin_resolution_note?: string | null;
+  admin_decided_at?: string | null;
+  deadline_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+

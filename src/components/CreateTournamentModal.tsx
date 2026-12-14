@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { createTournament } from '../lib/tournamentApi';
 import type { RegistrationMode, Tournament, TournamentFormat } from '../types/database';
 
@@ -10,37 +11,6 @@ interface CreateTournamentModalProps {
   onCreated: (tournament: Tournament) => void;
 }
 
-const FORMAT_OPTIONS: { value: TournamentFormat; label: string; desc: string }[] = [
-  {
-    value: 'league',
-    label: 'Championnat',
-    desc: 'Tout le monde s’affronte en aller simple (classement aux points)',
-  },
-  {
-    value: 'knockout',
-    label: 'Élimination directe',
-    desc: 'Tableau à élimination directe avec gestion des exemptés (byes)',
-  },
-  {
-    value: 'groups_knockout',
-    label: 'Groupes + Phase finale',
-    desc: 'Poules de 4 joueurs suivies d’un tableau final',
-  },
-];
-
-const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: string }[] = [
-  {
-    value: 'automatic',
-    label: 'Automatique',
-    desc: 'Chaque joueur inscrit réserve sa place immédiatement',
-  },
-  {
-    value: 'on_request',
-    label: 'Sur demande',
-    desc: 'Les joueurs envoient une demande que vous acceptez ou refusez',
-  },
-];
-
 const PLAYER_PRESETS = [4, 8, 12, 16, 24, 32];
 
 export function CreateTournamentModal({
@@ -49,6 +19,7 @@ export function CreateTournamentModal({
   onClose,
   onCreated,
 }: CreateTournamentModalProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [format, setFormat] = useState<TournamentFormat>('league');
   const [maxPlayers, setMaxPlayers] = useState<number>(8);
@@ -61,17 +32,40 @@ export function CreateTournamentModal({
 
   if (!open) return null;
 
+  const formatOptions: { value: TournamentFormat; label: string; desc: string }[] = [
+    { value: 'league', label: t.formats.league, desc: t.formats.leagueDesc },
+    { value: 'knockout', label: t.formats.knockout, desc: t.formats.knockoutDesc },
+    {
+      value: 'groups_knockout',
+      label: t.formats.groups_knockout,
+      desc: t.formats.groupsKnockoutDesc,
+    },
+  ];
+
+  const registrationOptions: { value: RegistrationMode; label: string; desc: string }[] = [
+    {
+      value: 'automatic',
+      label: t.statuses.registration.automatic,
+      desc: t.statuses.registration.automaticDesc,
+    },
+    {
+      value: 'on_request',
+      label: t.statuses.registration.on_request,
+      desc: t.statuses.registration.on_requestDesc,
+    },
+  ];
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (name.trim().length < 2) {
-      setError('Veuillez saisir un nom de tournoi (2 caractères min.).');
+      setError(t.errors.tournamentNameMinLength);
       return;
     }
 
     if (maxPlayers < 4 || maxPlayers > 32) {
-      setError('Le nombre de joueurs doit être compris entre 4 et 32.');
+      setError(t.errors.maxPlayersRange);
       return;
     }
 
@@ -96,7 +90,7 @@ export function CreateTournamentModal({
       setRulesText('');
       onCreated(created);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de créer le tournoi.');
+      setError(translateErrorMessage(err, t, t.errors.createTournamentFailed));
     } finally {
       setSubmitting(false);
     }
@@ -113,13 +107,16 @@ export function CreateTournamentModal({
         <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto mt-3 sm:hidden" />
 
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
-          <h2 id="create-tournament-title" className="text-lg font-bold text-white uppercase tracking-wide">
-            Nouveau tournoi
+          <h2
+            id="create-tournament-title"
+            className="text-lg font-bold text-white uppercase tracking-wide"
+          >
+            {t.createTournament.title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t.common.close}
             className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#A1A1AA] hover:text-white hover:bg-white/5 -mr-2"
           >
             <X className="w-5 h-5" />
@@ -135,7 +132,7 @@ export function CreateTournamentModal({
 
           <div>
             <label htmlFor="t-name" className="block text-sm font-medium text-[#D4D4D8] mb-1.5">
-              Nom du tournoi
+              {t.createTournament.nameLabel}
             </label>
             <input
               id="t-name"
@@ -143,15 +140,17 @@ export function CreateTournamentModal({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex. Coupe eFootball Mobile du Dimanche"
+              placeholder={t.createTournament.namePlaceholder}
               className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
           </div>
 
           <div>
-            <span className="block text-sm font-medium text-[#E2E8F0] mb-2">Format</span>
+            <span className="block text-sm font-medium text-[#E2E8F0] mb-2">
+              {t.createTournament.formatLabel}
+            </span>
             <div className="space-y-2">
-              {FORMAT_OPTIONS.map((opt) => {
+              {formatOptions.map((opt) => {
                 const active = format === opt.value;
                 return (
                   <button
@@ -174,10 +173,10 @@ export function CreateTournamentModal({
 
           <div>
             <span className="block text-sm font-medium text-[#D4D4D8] mb-2">
-              Mode d’inscription
+              {t.createTournament.regModeLabel}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {REGISTRATION_OPTIONS.map((opt) => {
+              {registrationOptions.map((opt) => {
                 const active = registrationMode === opt.value;
                 return (
                   <button
@@ -201,10 +200,10 @@ export function CreateTournamentModal({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label htmlFor="t-max" className="text-sm font-medium text-[#E2E8F0]">
-                Nombre de joueurs (4 à 32)
+                {t.createTournament.maxPlayersLabel}
               </label>
               <span className="font-mono-num text-sm font-bold text-[#FFE600]">
-                {maxPlayers} joueurs
+                {interpolate(t.common.playersCount, { count: maxPlayers })}
               </span>
             </div>
 
@@ -239,7 +238,7 @@ export function CreateTournamentModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="t-start" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-                Date de début (optionnel)
+                {t.createTournament.startDateLabel}
               </label>
               <input
                 id="t-start"
@@ -252,14 +251,14 @@ export function CreateTournamentModal({
 
             <div>
               <label htmlFor="t-reward" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-                Récompense champion
+                {t.createTournament.rewardLabel}
               </label>
               <input
                 id="t-reward"
                 type="text"
                 value={rewardText}
                 onChange={(e) => setRewardText(e.target.value)}
-                placeholder="Ex. Titre de champion"
+                placeholder={t.createTournament.rewardPlaceholder}
                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
@@ -267,14 +266,14 @@ export function CreateTournamentModal({
 
           <div>
             <label htmlFor="t-rules" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-              Règlement et informations (optionnel)
+              {t.createTournament.rulesLabel}
             </label>
             <textarea
               id="t-rules"
               rows={3}
               value={rulesText}
               onChange={(e) => setRulesText(e.target.value)}
-              placeholder="Durée des matchs (6 min), forme aléatoire, capture d'écran obligatoire..."
+              placeholder={t.createTournament.rulesPlaceholder}
               className="w-full p-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
           </div>
@@ -285,14 +284,14 @@ export function CreateTournamentModal({
               onClick={onClose}
               className="flex-1 min-h-[48px] rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold transition-colors"
             >
-              Annuler
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="flex-1 min-h-[48px] rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-sm font-bold transition-all"
             >
-              {submitting ? 'Création...' : 'Créer'}
+              {submitting ? t.common.creating : t.common.create}
             </button>
           </div>
         </form>

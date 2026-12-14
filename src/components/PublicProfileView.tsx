@@ -1,129 +1,323 @@
-import { ArrowLeft, Award, ChevronRight, Medal, ShieldAlert, Trophy, Users } from 'lucide-react';
-import { formatTournamentStatus, formatTournamentType } from '../lib/formatters';
+import {
+  ArrowLeft,
+  Award,
+  Calendar,
+  ChevronRight,
+  Medal,
+  ShieldAlert,
+  Trophy,
+} from 'lucide-react';
+import { interpolate, useTranslation } from '../contexts/LanguageContext';
+import {
+  formatFormLetter,
+  formatTournamentDate,
+  formatTournamentStatus,
+  formatTournamentType,
+} from '../lib/formatters';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
+import type { FormResult } from '../types/database';
 import { Avatar } from './ui/Avatar';
+import { FormPills } from './ui/FormPills';
 
 interface PublicProfileViewProps {
   stats: GlobalPlayerStats;
   onBack: () => void;
   onOpenTournament: (tournamentId: string) => void;
+  onSelectProfile?: (userId: string) => void;
 }
+
+const OUTCOME_BADGE: Record<FormResult, string> = {
+  V: 'bg-[#34D399] text-[#050B24]',
+  N: 'bg-[#334155] text-white',
+  D: 'bg-[#DC2626] text-white',
+};
 
 export function PublicProfileView({
   stats,
   onBack,
   onOpenTournament,
+  onSelectProfile,
 }: PublicProfileViewProps) {
-  const { profile, history } = stats;
-  const winRate =
-    stats.matchesPlayed > 0
-      ? Math.round((stats.wins / stats.matchesPlayed) * 100)
-      : 0;
+  const { lang, t } = useTranslation();
+  const { profile, history, matchHistory } = stats;
+  const wonTournaments = history.filter((item) => item.placement === 1);
 
   return (
     <div className="space-y-5 animate-enter">
       <button
         type="button"
         onClick={onBack}
-        className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#D4D4D8] hover:text-white pr-3"
+        className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#CBD5E1] hover:text-white pr-3"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Retour</span>
+        <span>{t.common.back}</span>
       </button>
 
-      {/* En-tête profil public */}
-      <div className="hud-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <Avatar name={profile.pseudo} src={profile.avatar_url} size="lg" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-white truncate uppercase tracking-wide">
-                {profile.pseudo}
-              </h1>
-              {profile.is_banned && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F87171]">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  <span>Compte suspendu</span>
+      <div className="hud-card rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <Avatar name={profile.pseudo} src={profile.avatar_url} size="lg" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold text-white truncate uppercase tracking-wide">
+                  {profile.pseudo}
+                </h1>
+                {profile.is_banned && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F87171]">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <span>{t.common.suspended}</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-[#B8C4E0] mt-0.5">
+                {t.players.generalRank}{' '}
+                <span className="font-mono-num text-white font-semibold">#{stats.rank}</span>
+                <span aria-hidden="true"> · </span>
+                <span className="font-mono-num text-[#FFE600] font-semibold">
+                  {stats.points} {t.common.pts}
                 </span>
-              )}
+                <span aria-hidden="true"> · </span>
+                <span className="font-mono-num">{stats.tournamentsPlayed}</span>{' '}
+                {stats.tournamentsPlayed > 1
+                  ? t.common.tournamentPlural
+                  : t.common.tournamentSingular}
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-[#B8C4E0] mt-0.5">
-              Rang général :{' '}
-              <span className="font-mono-num text-white font-semibold">#{stats.rank}</span>
-              <span aria-hidden="true"> · </span>
-              <span className="font-mono-num text-[#FFE600] font-semibold">
-                {stats.points} pts
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm shrink-0">
+            <div className="flex items-center gap-1.5 text-[#FFE600] font-semibold">
+              <Trophy className="w-4 h-4" />
+              <span className="font-mono-num">{stats.titles}</span>
+              <span>{stats.titles > 1 ? t.common.titlePlural : t.common.titleSingular}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[#CBD5E1]">
+              <Medal className="w-4 h-4 text-[#94A3B8]" />
+              <span className="font-mono-num">{stats.runnerUps + stats.thirds}</span>
+              <span>
+                {stats.runnerUps + stats.thirds > 1
+                  ? t.common.podiumPlural
+                  : t.common.podiumSingular}
               </span>
-              <span aria-hidden="true"> · </span>
-              <span className="font-mono-num">{stats.referralsCount}</span> joueur
-              {stats.referralsCount > 1 ? 's' : ''} parrainé
-              {stats.referralsCount > 1 ? 's' : ''}
-            </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs sm:text-sm shrink-0">
-          <div className="flex items-center gap-1.5 text-[#FBBF24] font-semibold">
-            <Trophy className="w-4 h-4" />
-            <span className="font-mono-num">{stats.titles}</span>
-            <span>titre{stats.titles > 1 ? 's' : ''}</span>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-4 border-t border-white/[0.08]">
+          <div className="rounded-xl bg-[#050B24]/70 border border-white/[0.06] p-3">
+            <div className="text-[11px] text-[#94A3B8]">{t.players.matchesPlayed}</div>
+            <div className="font-mono-num text-xl font-bold text-white mt-0.5">
+              {stats.matchesPlayed}
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 text-[#D4D4D8]">
-            <Medal className="w-4 h-4 text-[#A1A1AA]" />
-            <span className="font-mono-num">{stats.runnerUps + stats.thirds}</span>
-            <span>podium{stats.runnerUps + stats.thirds > 1 ? 's' : ''}</span>
+
+          <div className="rounded-xl bg-[#050B24]/70 border border-white/[0.06] p-3">
+            <div className="text-[11px] text-[#94A3B8]">{t.players.recordLabel}</div>
+            <div className="font-mono-num text-lg sm:text-xl font-bold text-white mt-0.5">
+              <span className="text-[#34D399]">{stats.wins}</span>
+              <span className="text-[#64748B]">/</span>
+              <span className="text-[#CBD5E1]">{stats.draws}</span>
+              <span className="text-[#64748B]">/</span>
+              <span className="text-[#F87171]">{stats.losses}</span>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#050B24]/70 border border-white/[0.06] p-3">
+            <div className="text-[11px] text-[#94A3B8]">{t.players.goalsTitle}</div>
+            <div className="font-mono-num text-lg sm:text-xl font-bold text-white mt-0.5">
+              {stats.goalsFor}
+              <span className="text-[#64748B]"> / </span>
+              {stats.goalsAgainst}
+            </div>
+            <div className="text-[11px] font-mono-num text-[#94A3B8]">
+              {interpolate(t.players.diffLabel, {
+                diff: stats.goalDiff >= 0 ? `+${stats.goalDiff}` : stats.goalDiff,
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#050B24]/70 border border-white/[0.06] p-3">
+            <div className="text-[11px] text-[#94A3B8]">{t.players.winRateLabel}</div>
+            <div className="font-mono-num text-xl font-bold text-[#FFE600] mt-0.5">
+              {stats.winRate}%
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#050B24]/70 border border-white/[0.06] p-3 col-span-2 sm:col-span-1 flex flex-col justify-between">
+            <div className="text-[11px] text-[#94A3B8] mb-1.5">{t.players.last5Matches}</div>
+            <FormPills form={stats.recentForm} />
           </div>
         </div>
       </div>
 
-      {/* Statistiques principales */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#A1A1AA]">Tournois joués</div>
-          <div className="font-mono-num text-2xl font-bold text-white mt-1">
-            {stats.tournamentsPlayed}
-          </div>
-        </div>
-        <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Victoires</div>
-          <div className="font-mono-num text-2xl font-bold text-[#34D399] mt-1">
-            {stats.wins}
-          </div>
-          <div className="text-[11px] text-[#94A3B8] font-mono-num">
-            sur {stats.matchesPlayed} matchs ({winRate}%)
-          </div>
-        </div>
-        <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Titres (1er)</div>
-          <div className="font-mono-num text-2xl font-bold text-[#FFE600] mt-1">
-            {stats.titles}
-          </div>
-        </div>
-        <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Points général</div>
-          <div className="font-mono-num text-2xl font-bold text-white mt-1">{stats.points}</div>
-        </div>
-        <div className="hud-card rounded-2xl p-4 col-span-2 sm:col-span-1">
-          <div className="text-xs text-[#B8C4E0] flex items-center gap-1">
-            <Users className="w-3.5 h-3.5 text-[#FFE600]" />
-            <span>Parrainages</span>
-          </div>
-          <div className="font-mono-num text-2xl font-bold text-white mt-1">
-            {stats.referralsCount}
-          </div>
-        </div>
-      </div>
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-[#FFE600]" />
+          <span>{interpolate(t.players.wonTournamentsTitle, { count: wonTournaments.length })}</span>
+        </h2>
 
-      {/* Historique des tournois */}
+        {wonTournaments.length === 0 ? (
+          <div className="hud-card rounded-2xl p-6 text-center text-sm text-[#94A3B8]">
+            {t.players.noWonTournaments}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {wonTournaments.map((item) => (
+              <button
+                key={`won-${item.tournament.id}-${item.player.id}`}
+                type="button"
+                onClick={() => onOpenTournament(item.tournament.id)}
+                className="group w-full text-left hud-card border-[#FFE600]/30 hover:border-[#FFE600]/65 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#FFE600]/15 border border-[#FFE600]/40 text-[#FFE600] flex items-center justify-center shrink-0">
+                    <Trophy className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm sm:text-base font-bold text-white truncate group-hover:text-[#FFE600] transition-colors">
+                      {item.tournament.name}
+                    </div>
+                    <div className="text-xs text-[#B8C4E0] truncate mt-0.5">
+                      <span>{item.player.team_name}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{formatTournamentType(item.tournament.format, lang)}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="font-mono-num">
+                        {item.wins}
+                        {t.common.winsShort} {item.draws}
+                        {t.common.drawsShort} {item.losses}
+                        {t.common.lossesShort}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono-num text-xs font-bold text-[#FFE600]">
+                    +{item.pointsEarned} {t.common.pts}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#FFE600] transition-colors" />
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-[#FFE600]" />
+          <span>{interpolate(t.players.matchHistoryTitle, { count: matchHistory.length })}</span>
+        </h2>
+
+        {matchHistory.length === 0 ? (
+          <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+            {t.players.noValidatedMatches}
+          </div>
+        ) : (
+          <div className="hud-card rounded-2xl divide-y divide-white/[0.06] overflow-hidden">
+            {matchHistory.map((item) => (
+              <div
+                key={item.match.id}
+                className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span
+                    className={`w-7 h-7 rounded-lg font-mono-num text-xs font-bold inline-flex items-center justify-center shrink-0 ${
+                      OUTCOME_BADGE[item.outcome]
+                    }`}
+                  >
+                    {formatFormLetter(item.outcome, lang)}
+                  </span>
+
+                  <Avatar
+                    name={item.opponentPseudo}
+                    src={item.opponentAvatarUrl}
+                    size="sm"
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+                      <span className="text-[#94A3B8]">{item.playerTeam}</span>
+                      <span className="text-[#64748B] text-xs font-semibold">vs</span>
+                      {onSelectProfile && item.opponentUserId ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectProfile(item.opponentUserId!)}
+                          className="font-bold text-white hover:text-[#FFE600] transition-colors truncate text-left"
+                        >
+                          {item.opponentPseudo}
+                        </button>
+                      ) : (
+                        <span className="font-bold text-white truncate">
+                          {item.opponentPseudo}
+                        </span>
+                      )}
+                      <span className="text-xs text-[#94A3B8] truncate">
+                        ({item.opponentTeam})
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onOpenTournament(item.tournament.id)}
+                        className="text-[#B8C4E0] hover:text-[#FFE600] transition-colors font-medium truncate max-w-[220px] sm:max-w-xs text-left"
+                      >
+                        {item.tournament.name}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.roundLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatTournamentDate(item.playedAt, lang)}</span>
+                      {item.isForfeit && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#F87171] font-semibold">{t.common.forfeit}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenTournament(item.tournament.id)}
+                  className="self-end sm:self-center flex items-center gap-2.5 shrink-0 min-h-[40px] px-2 -mr-2 rounded-lg hover:bg-white/[0.04] transition-colors"
+                  aria-label={interpolate(t.players.openTournamentAria, {
+                    name: item.tournament.name,
+                  })}
+                >
+                  <div className="hud-score-box rounded-lg px-3 py-1 text-center">
+                    <span className="font-mono-num text-sm sm:text-base font-bold text-white">
+                      {item.goalsFor} - {item.goalsAgainst}
+                    </span>
+                    {item.penaltiesFor !== null && item.penaltiesAgainst !== null && (
+                      <span className="block font-mono-num text-[10px] text-[#FFE600]">
+                        {interpolate(t.matchDetail.penaltiesLabel, {
+                          p1: item.penaltiesFor,
+                          p2: item.penaltiesAgainst,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
           <Award className="w-4 h-4 text-[#FFE600]" />
-          <span>Historique des tournois</span>
+          <span>{interpolate(t.players.participationsTitle, { count: history.length })}</span>
         </h2>
 
         {history.length === 0 ? (
-          <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">
-            Aucun tournoi disputé pour le moment.
+          <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#94A3B8]">
+            {t.players.noTournamentsPlayed}
           </div>
         ) : (
           <div className="hud-card rounded-2xl divide-y divide-white/[0.06] overflow-hidden">
@@ -138,36 +332,39 @@ export function PublicProfileView({
                   <div className="text-sm sm:text-base font-bold text-white truncate">
                     {item.tournament.name}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#A1A1AA] mt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">
                     <span>{item.player.team_name}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatTournamentType(item.tournament.format)}</span>
+                    <span>{formatTournamentType(item.tournament.format, lang)}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatTournamentStatus(item.tournament.status)}</span>
+                    <span>{formatTournamentStatus(item.tournament.status, lang)}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono-num">
-                      {item.wins}V {item.draws}N {item.losses}D
+                    <span className="font-mono-num text-[#CBD5E1]">
+                      {item.wins}
+                      {t.common.winsShort} {item.draws}
+                      {t.common.drawsShort} {item.losses}
+                      {t.common.lossesShort}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2.5 shrink-0">
                   {item.placement === 1 && (
-                    <span className="text-xs font-bold text-[#FBBF24]">
-                      Champion · +{item.pointsEarned} pts
+                    <span className="text-xs font-bold text-[#FFE600]">
+                      {t.players.championLabel} · +{item.pointsEarned} {t.common.pts}
                     </span>
                   )}
                   {item.placement === 2 && (
-                    <span className="text-xs font-bold text-[#D4D4D8]">
-                      Finaliste · +{item.pointsEarned} pts
+                    <span className="text-xs font-bold text-[#CBD5E1]">
+                      {t.players.finalistLabel} · +{item.pointsEarned} {t.common.pts}
                     </span>
                   )}
                   {item.placement === 3 && (
-                    <span className="text-xs font-bold text-[#CD7F32]">
-                      3e place · +{item.pointsEarned} pts
+                    <span className="text-xs font-bold text-[#E59866]">
+                      {t.players.thirdPlaceLabel} · +{item.pointsEarned} {t.common.pts}
                     </span>
                   )}
-                  <ChevronRight className="w-4 h-4 text-[#71717A]" />
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
                 </div>
               </button>
             ))}

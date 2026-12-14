@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
-import { getPlayerForm } from '../lib/formatters';
-import type { Match, Player } from '../types/database';
+import { interpolate, useTranslation } from '../contexts/LanguageContext';
+import { formatFormLetter, getPlayerForm } from '../lib/formatters';
+import type { FormResult, Match, Player } from '../types/database';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
 
@@ -23,6 +24,8 @@ export function PlayerDetailView({
   onSelectMatch,
   onOpenPublicProfile,
 }: PlayerDetailViewProps) {
+  const { lang, t } = useTranslation();
+
   const playerMatches = matches.filter(
     (m) =>
       (m.player1_id === player.id || m.player2_id === player.id) &&
@@ -72,10 +75,9 @@ export function PlayerDetailView({
         className="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#D4D4D8] hover:text-white pr-3"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Retour au tournoi</span>
+        <span>{t.matchDetail.backToTournament}</span>
       </button>
 
-      {/* En-tête joueur */}
       <div className="hud-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <Avatar name={player.pseudo} src={player.photo_url} size="lg" />
@@ -91,7 +93,7 @@ export function PlayerDetailView({
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="text-xs text-[#A1A1AA]">Forme :</span>
+            <span className="text-xs text-[#A1A1AA]">{t.players.formColon}</span>
             <FormPills form={form} />
           </div>
           {onOpenPublicProfile && (
@@ -100,46 +102,44 @@ export function PlayerDetailView({
               onClick={onOpenPublicProfile}
               className="min-h-[44px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 hover:border-[#FFE600]/50 text-xs font-semibold text-[#FFE600] transition-colors"
             >
-              Voir profil public
+              {t.players.viewPublicProfile}
             </button>
           )}
         </div>
       </div>
 
-      {/* Statistiques */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Matchs joués</div>
+          <div className="text-xs text-[#B8C4E0]">{t.players.matchesPlayed}</div>
           <div className="font-mono-num text-2xl font-bold text-white mt-1">{finished.length}</div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Bilan (V / N / D)</div>
+          <div className="text-xs text-[#B8C4E0]">{t.players.playerStatsRecordLabel}</div>
           <div className="font-mono-num text-xl font-bold text-white mt-1">
             <span className="text-[#34D399]">{wins}</span> / {draws} /{' '}
             <span className="text-[#F87171]">{losses}</span>
           </div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Buts (BP / BC / DB)</div>
+          <div className="text-xs text-[#B8C4E0]">{t.players.playerStatsGoalsLabel}</div>
           <div className="font-mono-num text-xl font-bold text-white mt-1">
             {goalsFor} / {goalsAgainst} ({diff > 0 ? `+${diff}` : diff})
           </div>
         </div>
         <div className="hud-card rounded-2xl p-4">
-          <div className="text-xs text-[#B8C4E0]">Taux de victoire</div>
+          <div className="text-xs text-[#B8C4E0]">{t.players.playerStatsWinRate}</div>
           <div className="font-mono-num text-2xl font-bold text-[#FFE600] mt-1">{winRate}%</div>
         </div>
       </div>
 
-      {/* Historique des matchs */}
       <section className="space-y-2.5">
         <h2 className="text-base font-bold text-white uppercase tracking-wide">
-          Historique des matchs
+          {t.myMatches.historyTitle}
         </h2>
 
         {playerMatches.length === 0 ? (
           <div className="hud-card rounded-2xl p-6 text-center text-sm text-[#A1A1AA]">
-            Aucun match disputé ou programmé pour ce joueur.
+            {t.players.noMatchesForPlayer}
           </div>
         ) : (
           <div className="hud-card rounded-2xl divide-y divide-white/[0.06] overflow-hidden">
@@ -150,7 +150,7 @@ export function PlayerDetailView({
               const gf = isP1 ? m.score1 : m.score2;
               const ga = isP1 ? m.score2 : m.score1;
 
-              let outcome: 'V' | 'N' | 'D' | null = null;
+              let outcome: FormResult | null = null;
               if (m.status === 'finished' && gf !== null && ga !== null) {
                 if (gf > ga) outcome = 'V';
                 else if (gf < ga) outcome = 'D';
@@ -172,10 +172,13 @@ export function PlayerDetailView({
                     <Avatar name={opponent?.pseudo ?? '?'} src={opponent?.photo_url} size="sm" />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-white truncate">
-                        vs {opponent?.pseudo ?? 'Adversaire'}
+                        vs {opponent?.pseudo ?? t.players.opponentFallback}
                       </div>
                       <div className="text-xs text-[#71717A] truncate">
-                        {m.group_label ? `Groupe ${m.group_label} · ` : ''}Tour {m.round} ·{' '}
+                        {m.group_label
+                          ? `${interpolate(t.statuses.rounds.group, { g: m.group_label })} · `
+                          : ''}
+                        {interpolate(t.statuses.rounds.roundShort, { n: m.round })} ·{' '}
                         {opponent?.team_name ?? '—'}
                       </div>
                     </div>
@@ -187,7 +190,7 @@ export function PlayerDetailView({
                         {gf} - {ga}
                       </span>
                     ) : (
-                      <span className="text-xs text-[#71717A]">À jouer</span>
+                      <span className="text-xs text-[#71717A]">{t.players.toPlay}</span>
                     )}
 
                     {outcome && (
@@ -200,7 +203,7 @@ export function PlayerDetailView({
                             : 'bg-white/20 text-white'
                         }`}
                       >
-                        {outcome}
+                        {formatFormLetter(outcome, lang)}
                       </span>
                     )}
                   </div>

@@ -44,11 +44,26 @@ export async function fetchProfiles(): Promise<Profile[]> {
   return (data ?? []) as Profile[];
 }
 
-export async function updateMyProfile(userId: string, pseudo: string): Promise<Profile> {
+export async function updateMyProfile(
+  userId: string,
+  pseudo: string,
+  extra?: { city?: string; university?: string }
+): Promise<Profile> {
   const client = requireClient();
+  const payload: Record<string, unknown> = {
+    id: userId,
+    pseudo: pseudo.trim(),
+  };
+  if (extra && extra.city !== undefined) {
+    payload.city = extra.city.trim() || null;
+  }
+  if (extra && extra.university !== undefined) {
+    payload.university = extra.university.trim() || null;
+  }
+
   const { data, error } = await client
     .from('profiles')
-    .upsert({ id: userId, pseudo: pseudo.trim() }, { onConflict: 'id' })
+    .upsert(payload, { onConflict: 'id' })
     .select()
     .single();
 

@@ -1,4 +1,5 @@
 import { Trophy } from 'lucide-react';
+import { useTranslation } from '../contexts/LanguageContext';
 import { formatBracketMatchDisplayStatus, getKnockoutRoundLabel } from '../lib/formatters';
 import type { Match, Player } from '../types/database';
 
@@ -23,6 +24,8 @@ function getWinnerId(m: Match): string | null {
 }
 
 export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewProps) {
+  const { lang, t } = useTranslation();
+
   const koMatches = matches
     .filter((m) => !m.group_label)
     .sort((a, b) => a.round - b.round || a.match_order - b.match_order);
@@ -30,7 +33,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
   if (koMatches.length === 0) {
     return (
       <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">
-        Aucun tableau à élimination directe pour ce format.
+        {t.matches.noBracketForFormat}
       </div>
     );
   }
@@ -45,7 +48,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
           {rounds.map((roundNum, rIdx) => {
             const roundMatches = koMatches.filter((m) => m.round === roundNum);
             const fromEnd = maxRound - roundNum;
-            const title = getKnockoutRoundLabel(fromEnd);
+            const title = getKnockoutRoundLabel(fromEnd, lang);
             const isFinal = fromEnd === 0;
 
             return (
@@ -56,7 +59,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                     <span>{title}</span>
                   </h3>
                   <span className="font-mono-num text-[11px] text-[#71717A]">
-                    {roundMatches.length} match{roundMatches.length > 1 ? 's' : ''}
+                    {roundMatches.length}
                   </span>
                 </div>
 
@@ -76,7 +79,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                     const isBye =
                       m.status === 'finished' &&
                       ((m.player1_id && !m.player2_id) || (!m.player1_id && m.player2_id));
-                    const statusInfo = formatBracketMatchDisplayStatus(m);
+                    const statusInfo = formatBracketMatchDisplayStatus(m, lang);
 
                     return (
                       <div key={m.id} className="relative flex items-center">
@@ -91,7 +94,6 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                               : 'hover:border-[#FFE600]/50'
                           }`}
                         >
-                          {/* En-tête statut du match */}
                           <div className="px-3.5 py-1.5 bg-[#050B24]/70 border-b border-white/[0.08] flex items-center justify-between gap-2">
                             <span
                               className={`text-[10px] font-semibold truncate ${
@@ -106,12 +108,11 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                                   : 'text-[#94A3B8]'
                               }`}
                             >
-                              {isBye ? 'Terminé · Exempt' : statusInfo.label}
+                              {isBye ? t.statuses.match.finishedBye : statusInfo.label}
                             </span>
-                            <span className="text-[10px] text-[#94A3B8]">Ouvrir</span>
+                            <span className="text-[10px] text-[#94A3B8]">{t.matches.openLabel}</span>
                           </div>
 
-                          {/* Ligne joueur 1 */}
                           <div
                             className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-white/[0.06] ${
                               winnerId && winnerId === m.player1_id ? 'bg-[#FFE600]/12' : ''
@@ -127,7 +128,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                                     : 'text-[#94A3B8]'
                                 }`}
                               >
-                                {p1?.pseudo ?? 'À déterminer'}
+                                {p1?.pseudo ?? t.common.tbd}
                               </div>
                               {p1 && (
                                 <div className="text-[10px] text-[#94A3B8] truncate">
@@ -145,7 +146,6 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                             </div>
                           </div>
 
-                          {/* Ligne joueur 2 */}
                           <div
                             className={`px-3.5 py-2.5 flex items-center justify-between gap-2 ${
                               winnerId && winnerId === m.player2_id ? 'bg-[#FFE600]/12' : ''
@@ -161,7 +161,7 @@ export function BracketView({ matches, playersMap, onSelectMatch }: BracketViewP
                                     : 'text-[#94A3B8]'
                                 }`}
                               >
-                                {isBye ? 'Exempt (Bye)' : p2?.pseudo ?? 'À déterminer'}
+                                {isBye ? t.common.bye : p2?.pseudo ?? t.common.tbd}
                               </div>
                               {p2 && (
                                 <div className="text-[10px] text-[#94A3B8] truncate">

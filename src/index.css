@@ -3,7 +3,7 @@
 
 @layer base {
   :root {
-    --font-display: 'Chakra Petch', system-ui, sans-serif;
+    --font-display: 'Orbitron', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     color-scheme: dark;
@@ -11,7 +11,7 @@
 
   html,
   body {
-    background-color: #050B24;
+    background-color: #030614;
     color: #F8FAFC;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
@@ -28,36 +28,38 @@
   }
 }
 
-/* Fond épuré officiel eFootball : bleu nuit cobalt profond avec halo royal subtil */
+/* Fond futuriste presque noir teinté de bleu nuit avec halos bleus et touches violettes */
 .arena-canvas {
-  background-color: #050B24;
+  background-color: #030614;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(30, 79, 216, 0.28), transparent 72%),
-    radial-gradient(ellipse 60% 35% at 85% 100%, rgba(15, 42, 128, 0.22), transparent 70%);
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(29, 78, 216, 0.24), transparent 72%),
+    radial-gradient(ellipse 45% 35% at 85% 22%, rgba(124, 58, 237, 0.14), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 15% 85%, rgba(30, 58, 138, 0.18), transparent 72%);
 }
 
-/* Surfaces vitrées épurées eFootball */
+/* Surfaces vitrées épurées */
 .hud-card {
-  background: rgba(8, 19, 58, 0.72);
-  backdrop-filter: blur(16px);
+  background: rgba(7, 13, 38, 0.74);
+  backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 10px 30px -16px rgba(2, 6, 23, 0.75);
+  box-shadow: 0 12px 32px -18px rgba(2, 6, 23, 0.85);
 }
 
 .hud-score-box {
-  background-color: rgba(5, 11, 36, 0.86);
+  background-color: rgba(4, 8, 26, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Bouton d'action principal signature eFootball (jaune électrique sur bleu nuit) */
+/* Bouton d'action principal jaune électrique avec lueur */
 .hud-btn-primary {
   background: linear-gradient(180deg, #FFE600 0%, #F0D000 100%);
   color: #050B24 !important;
-  box-shadow: 0 8px 24px -8px rgba(255, 230, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 24px -4px rgba(255, 230, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .hud-btn-primary:hover {
   background: linear-gradient(180deg, #FFF04D 0%, #FFE600 100%);
+  box-shadow: 0 0 30px -2px rgba(255, 230, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 /* Custom subtle scrollbars for horizontal bracket & tables */

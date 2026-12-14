@@ -1,0 +1,92 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { en } from '../i18n/en';
+import { fr } from '../i18n/fr';
+import type { Language, TranslationDictionary } from '../i18n/types';
+
+const LANG_STORAGE_KEY = 'efoot_lang';
+
+function getInitialLanguage(): Language {
+  if (typeof window === 'undefined') return 'fr';
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'fr') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'fr';
+}
+
+interface LanguageContextValue {
+  lang: Language;
+  setLang: (next: Language) => void;
+  t: TranslationDictionary;
+}
+
+const LanguageContext = createContext<LanguageContextValue>({
+  lang: 'fr',
+  setLang: () => {},
+  t: fr,
+});
+
+export function interpolate(
+  template: string,
+  vars: Record<string, string | number>
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    key in vars ? String(vars[key]) : `{${key}}`
+  );
+}
+
+export function getDictionary(lang: Language): TranslationDictionary {
+  return lang === 'en' ? en : fr;
+}
+
+export function translateErrorMessage(
+  err: unknown,
+  t: TranslationDictionary,
+  fallback: string
+): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  if (!raw) return fallback;
+  if (raw.includes('Invalid login credentials')) return t.errors.invalidCredentials;
+  if (raw.includes('Email not confirmed')) return t.errors.emailNotConfirmed;
+  if (raw.includes('players_tournament_pseudo_unique')) return t.errors.pseudoTakenInTournament;
+  if (raw.includes('idx_players_tournament_user_unique'))
+    return t.errors.alreadyRegisteredInTournament;
+  if (raw.includes('complet')) return t.errors.tournamentFull;
+  return raw;
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Language>(() => getInitialLanguage());
+
+  const setLang = useCallback((next: Language) => {
+    setLangState(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(LANG_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      document.documentElement.lang = next;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
+  const t = getDictionary(lang);
+
+  return (
+    <LanguageContext.Provider value={{ lang, setLang, t }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useTranslation() {
+  return useContext(LanguageContext);
+}

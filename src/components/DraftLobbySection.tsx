@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Clock, Play, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import type { Player, Profile, Tournament } from '../types/database';
 import {
   addPlayerToTournament,
@@ -26,6 +27,7 @@ export function DraftLobbySection({
   onUpdated,
   onSelectPlayer,
 }: DraftLobbySectionProps) {
+  const { t } = useTranslation();
   const [pseudo, setPseudo] = useState('');
   const [teamName, setTeamName] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -58,12 +60,12 @@ export function DraftLobbySection({
     setError(null);
 
     if (isFull) {
-      setError('Le nombre maximal de joueurs est atteint.');
+      setError(t.errors.tournamentFull);
       return;
     }
 
     if (!pseudo.trim() || !teamName.trim()) {
-      setError('Veuillez renseigner le pseudo eFootball et le nom de l’équipe.');
+      setError(t.errors.missingPseudoAndTeam);
       return;
     }
 
@@ -81,11 +83,11 @@ export function DraftLobbySection({
       setSelectedUserId('');
       await onUpdated();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de l’ajout.';
+      const msg = err instanceof Error ? err.message : '';
       if (msg.includes('players_tournament_pseudo_unique') || msg.includes('duplicate')) {
-        setError('Ce pseudo eFootball est déjà inscrit dans ce tournoi.');
+        setError(t.errors.pseudoTakenInTournament);
       } else {
-        setError(msg);
+        setError(translateErrorMessage(err, t, t.errors.addPlayerFailed));
       }
     } finally {
       setAdding(false);
@@ -98,7 +100,7 @@ export function DraftLobbySection({
   ) => {
     setError(null);
     if (decision === 'approved' && isFull) {
-      setError('Le nombre maximal de joueurs validés est atteint.');
+      setError(t.errors.tournamentFull);
       return;
     }
     setProcessingId(playerId);
@@ -106,7 +108,7 @@ export function DraftLobbySection({
       await updatePlayerRegistrationStatus(playerId, decision);
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de mettre à jour la demande.');
+      setError(translateErrorMessage(err, t, t.errors.updateRequestFailed));
     } finally {
       setProcessingId(null);
     }
@@ -119,7 +121,7 @@ export function DraftLobbySection({
       await removePlayerFromTournament(playerId);
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de retirer ce joueur.');
+      setError(translateErrorMessage(err, t, t.errors.removePlayerFailed));
     } finally {
       setProcessingId(null);
     }
@@ -128,7 +130,7 @@ export function DraftLobbySection({
   const handleLaunch = async () => {
     setError(null);
     if (!canLaunch) {
-      setError(`Ajoutez au moins ${minRequired} joueurs validés pour lancer le tournoi.`);
+      setError(interpolate(t.errors.launchMinPlayers, { min: minRequired }));
       return;
     }
 
@@ -137,7 +139,7 @@ export function DraftLobbySection({
       await launchTournament(tournament, approvedPlayers);
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors du lancement du tournoi.');
+      setError(translateErrorMessage(err, t, t.errors.launchFailed));
     } finally {
       setLaunching(false);
     }
@@ -157,10 +159,15 @@ export function DraftLobbySection({
           <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between gap-2">
             <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
               <Clock className="w-4 h-4 text-[#FBBF24]" />
-              <span>Demandes en attente ({pendingPlayers.length})</span>
+              <span>
+                {interpolate(t.draftLobby.pendingRequests, { count: pendingPlayers.length })}
+              </span>
             </h2>
             <span className="font-mono-num text-xs text-[#A1A1AA]">
-              {approvedPlayers.length} / {tournament.max_players} places
+              {interpolate(t.draftLobby.spotsCounter, {
+                current: approvedPlayers.length,
+                max: tournament.max_players,
+              })}
             </span>
           </div>
 
@@ -175,7 +182,7 @@ export function DraftLobbySection({
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white truncate">{p.pseudo}</div>
                     <div className="text-xs text-[#A1A1AA] truncate">
-                      {p.team_name} · En attente
+                      {p.team_name} · {t.draftLobby.waitingLabel}
                     </div>
                   </div>
                 </div>
@@ -188,7 +195,7 @@ export function DraftLobbySection({
                     className="min-h-[48px] px-4 rounded-xl bg-[#DC2626]/20 hover:bg-[#DC2626]/30 disabled:opacity-50 text-[#FCA5A5] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                   >
                     <X className="w-4 h-4" />
-                    <span>Refuser</span>
+                    <span>{t.common.reject}</span>
                   </button>
                   <button
                     type="button"
@@ -197,7 +204,7 @@ export function DraftLobbySection({
                     className="min-h-[48px] px-4 rounded-xl hud-btn-primary disabled:opacity-40 text-[#050B24] text-xs font-bold flex items-center gap-1.5 transition-all"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Accepter</span>
+                    <span>{t.common.accept}</span>
                   </button>
                 </div>
               </li>
@@ -212,7 +219,7 @@ export function DraftLobbySection({
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-[#FFE600]" />
-              <span>Ajouter un joueur</span>
+              <span>{t.draftLobby.addPlayerTitle}</span>
             </h2>
             <span className="font-mono-num text-xs text-[#B8C4E0]">
               {approvedPlayers.length} / {tournament.max_players}
@@ -222,7 +229,7 @@ export function DraftLobbySection({
           {profiles.length > 0 && (
             <div>
               <label htmlFor="link-profile" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                Associer un compte inscrit (optionnel, permet la saisie de score)
+                {t.draftLobby.linkAccountLabel}
               </label>
               <select
                 id="link-profile"
@@ -230,7 +237,7 @@ export function DraftLobbySection({
                 onChange={(e) => handleSelectProfile(e.target.value)}
                 className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
               >
-                <option value="">Joueur invité (géré par l’admin)</option>
+                <option value="">{t.draftLobby.guestPlayerOption}</option>
                 {profiles.map((prof) => (
                   <option key={prof.id} value={prof.id}>
                     {prof.pseudo}
@@ -243,7 +250,7 @@ export function DraftLobbySection({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="p-pseudo" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                Pseudo eFootball
+                {t.draftLobby.pseudoLabel}
               </label>
               <input
                 id="p-pseudo"
@@ -252,14 +259,14 @@ export function DraftLobbySection({
                 disabled={isFull}
                 value={pseudo}
                 onChange={(e) => setPseudo(e.target.value)}
-                placeholder="Ex. LeoMessi_10"
+                placeholder={t.draftLobby.pseudoExample}
                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600] disabled:opacity-50"
               />
             </div>
 
             <div>
               <label htmlFor="p-team" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                Équipe / Club
+                {t.draftLobby.teamLabel}
               </label>
               <input
                 id="p-team"
@@ -268,7 +275,7 @@ export function DraftLobbySection({
                 disabled={isFull}
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                placeholder="Ex. FC Barcelone"
+                placeholder={t.draftLobby.teamExample}
                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600] disabled:opacity-50"
               />
             </div>
@@ -279,7 +286,11 @@ export function DraftLobbySection({
             disabled={adding || isFull}
             className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
           >
-            {adding ? 'Ajout...' : isFull ? 'Tournoi complet' : 'Ajouter le participant'}
+            {adding
+              ? t.draftLobby.adding
+              : isFull
+              ? t.draftLobby.tournamentFullBtn
+              : t.draftLobby.addParticipant}
           </button>
         </form>
       )}
@@ -290,19 +301,21 @@ export function DraftLobbySection({
           <h2 className="text-base font-bold text-white uppercase tracking-wide flex items-center gap-2">
             <Users className="w-4 h-4 text-[#FFE600]" />
             <span>
-              Participants ({approvedPlayers.length}/{tournament.max_players})
+              {interpolate(t.tournaments.tabs.participants, {
+                count: `${approvedPlayers.length}/${tournament.max_players}`,
+              })}
             </span>
           </h2>
           {pendingPlayers.length > 0 && !isAdmin && (
             <span className="text-xs text-[#FBBF24]">
-              {pendingPlayers.length} en attente
+              {interpolate(t.draftLobby.pendingCount, { count: pendingPlayers.length })}
             </span>
           )}
         </div>
 
         {approvedPlayers.length === 0 ? (
           <div className="p-8 text-center text-sm text-[#A1A1AA]">
-            Aucun joueur validé pour le moment.
+            {t.draftLobby.noApprovedPlayers}
           </div>
         ) : (
           <ul className="divide-y divide-white/[0.06]">
@@ -327,7 +340,7 @@ export function DraftLobbySection({
                     </div>
                     <div className="text-xs text-[#A1A1AA] truncate">
                       {p.team_name}
-                      {p.user_id ? ' · Compte lié' : ''}
+                      {p.user_id ? ` · ${t.draftLobby.linkedAccount}` : ''}
                     </div>
                   </div>
                 </button>
@@ -337,7 +350,7 @@ export function DraftLobbySection({
                     type="button"
                     disabled={processingId === p.id}
                     onClick={() => handleRemove(p.id)}
-                    aria-label={`Retirer ${p.pseudo}`}
+                    aria-label={interpolate(t.draftLobby.removeAria, { pseudo: p.pseudo })}
                     className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#A1A1AA] hover:text-[#F87171] hover:bg-[#DC2626]/10 transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -349,11 +362,11 @@ export function DraftLobbySection({
         )}
       </div>
 
-      {/* Demandes refusées (admin uniquement, permet de ré-accepter si erreur) */}
+      {/* Demandes refusées */}
       {isAdmin && isDraft && rejectedPlayers.length > 0 && (
         <div className="hud-card rounded-2xl overflow-hidden">
           <div className="px-5 py-3 border-b border-white/[0.06] text-xs font-semibold text-[#A1A1AA] uppercase tracking-wide">
-            Demandes refusées ({rejectedPlayers.length})
+            {interpolate(t.draftLobby.rejectedRequests, { count: rejectedPlayers.length })}
           </div>
           <ul className="divide-y divide-white/[0.06]">
             {rejectedPlayers.map((p) => (
@@ -372,13 +385,13 @@ export function DraftLobbySection({
                     onClick={() => handleRegistrationDecision(p.id, 'approved')}
                     className="min-h-[48px] px-3 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-xs font-semibold text-white"
                   >
-                    Accepter
+                    {t.common.accept}
                   </button>
                   <button
                     type="button"
                     disabled={processingId === p.id}
                     onClick={() => handleRemove(p.id)}
-                    aria-label={`Supprimer ${p.pseudo}`}
+                    aria-label={interpolate(t.draftLobby.deleteAria, { pseudo: p.pseudo })}
                     className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#A1A1AA] hover:text-[#F87171]"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -401,10 +414,10 @@ export function DraftLobbySection({
             <Play className="w-5 h-5 fill-current" />
             <span>
               {launching
-                ? 'Génération des matchs...'
+                ? t.draftLobby.generatingMatches
                 : canLaunch
-                ? 'Lancer le tournoi'
-                : `Lancer le tournoi (${minRequired} joueurs min.)`}
+                ? t.draftLobby.launchTournament
+                : interpolate(t.draftLobby.launchMinPlayersBtn, { min: minRequired })}
             </span>
           </button>
         </div>

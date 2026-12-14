@@ -1,4 +1,7 @@
-import type { Match, Player, Profile, Tournament } from '../types/database';
+import { getDictionary } from '../contexts/LanguageContext';
+import type { Language } from '../i18n/types';
+import { formatMatchRoundLabel } from './formatters';
+import type { FormResult, Match, Player, Profile, Tournament } from '../types/database';
 
 export const PODIUM_POINTS = {
   FIRST: 50,
@@ -17,6 +20,24 @@ export interface PlayerTournamentHistoryItem {
   losses: number;
 }
 
+export interface PlayerMatchHistoryItem {
+  match: Match;
+  tournament: Tournament;
+  playerTeam: string;
+  opponentPseudo: string;
+  opponentTeam: string;
+  opponentAvatarUrl: string | null;
+  opponentUserId: string | null;
+  goalsFor: number;
+  goalsAgainst: number;
+  penaltiesFor: number | null;
+  penaltiesAgainst: number | null;
+  outcome: FormResult;
+  roundLabel: string;
+  playedAt: string;
+  isForfeit: boolean;
+}
+
 export interface GlobalPlayerStats {
   profile: Profile;
   rank: number;
@@ -29,16 +50,27 @@ export interface GlobalPlayerStats {
   wins: number;
   draws: number;
   losses: number;
+  winRate: number;
   goalsFor: number;
   goalsAgainst: number;
+  goalDiff: number;
+  recentForm: FormResult[];
   referralsCount: number;
   history: PlayerTournamentHistoryItem[];
+  matchHistory: PlayerMatchHistoryItem[];
 }
 
 function getMatchOutcomeForPlayer(
   match: Match,
   playerId: string
-): { outcome: 'V' | 'N' | 'D'; gf: number; ga: number } | null {
+): {
+  outcome: FormResult;
+  gf: number;
+  ga: number;
+  pf: number | null;
+  pa: number | null;
+  opponentPlayerId: string;
+} | null {
   if (
     match.status !== 'finished' ||
     match.score1 === null ||
@@ -52,20 +84,31 @@ function getMatchOutcomeForPlayer(
   const isP1 = match.player1_id === playerId;
   if (!isP1 && match.player2_id !== playerId) return null;
 
+  const opponentPlayerId = isP1 ? match.player2_id : match.player1_id;
   const gf = isP1 ? match.score1 : match.score2;
   const ga = isP1 ? match.score2 : match.score1;
+  const pf =
+    match.penalties1 !== null && match.penalties2 !== null
+      ? isP1
+        ? match.penalties1
+        : match.penalties2
+      : null;
+  const pa =
+    match.penalties1 !== null && match.penalties2 !== null
+      ? isP1
+        ? match.penalties2
+        : match.penalties1
+      : null;
 
-  if (gf > ga) return { outcome: 'V', gf, ga };
-  if (gf < ga) return { outcome: 'D', gf, ga };
+  if (gf > ga) return { outcome: 'V', gf, ga, pf, pa, opponentPlayerId };
+  if (gf < ga) return { outcome: 'D', gf, ga, pf, pa, opponentPlayerId };
 
-  if (match.penalties1 !== null && match.penalties2 !== null) {
-    const pf = isP1 ? match.penalties1 : match.penalties2;
-    const pa = isP1 ? match.penalties2 : match.penalties1;
-    if (pf > pa) return { outcome: 'V', gf, ga };
-    if (pf < pa) return { outcome: 'D', gf, ga };
+  if (pf !== null && pa !== null) {
+    if (pf > pa) return { outcome: 'V', gf, ga, pf, pa, opponentPlayerId };
+    if (pf < pa) return { outcome: 'D', gf, ga, pf, pa, opponentPlayerId };
   }
 
-  return { outcome: 'N', gf, ga };
+  return { outcome: 'N', gf, ga, pf, pa, opponentPlayerId };
 }
 
 function getMatchWinnerAndLoser(match: Match): { winnerId: string | null; loserId: string | null } {
@@ -201,16 +244,38 @@ export function computeTournamentPodium(
   return podium;
 }
 
-export function computeGlobalLeaderboard(input: {
-  profiles: Profile[];
-  tournaments: Tournament[];
-  players: Player[];
-  matches: Match[];
-}): GlobalPlayerStats[] {
+export function computeGlobalLeaderboard(
+  input: {
+    profiles: Profile[];
+    tournaments: Tournament[];
+    players: Player[];
+    matches: Match[];
+  },
+  lang: Language = 'fr'
+): GlobalPlayerStats[] {
   const { profiles, tournaments, players, matches } = input;
+  const dict = getDictionary(lang);
+
+  const profilesById = new Map<string, Profile>();
+  profiles.forEach((prof) => profilesById.set(prof.id, prof));
+
+  const playersById = new Map<string, Player>();
+  players.forEach((p) => playersById.set(p.id, p));
 
   const tournamentsMap = new Map<string, Tournament>();
-  tournaments.forEach((t) => tournamentsMap.set(t.id, t));
+  const maxKoRoundByTournament = new Map<string, number>();
+
+  tournaments.forEach((t) => {
+    tournamentsMap.set(t.id, t);
+    const koRounds = matches
+      .filter(
+        (m) =>
+          m.tournament_id === t.id &&
+          (t.format === 'knockout' || (t.format === 'groups_knockout' && !m.group_label))
+      )
+      .map((m) => m.round);
+    maxKoRoundByTournament.set(t.id, koRounds.length > 0 ? Math.max(...koRounds) : 1);
+  });
 
   const podiumsByTournament = new Map<string, Map<string, 1 | 2 | 3>>();
   tournaments.forEach((t) => {
@@ -245,6 +310,7 @@ export function computeGlobalLeaderboard(input: {
     let goalsFor = 0;
     let goalsAgainst = 0;
     const history: PlayerTournamentHistoryItem[] = [];
+    const matchHistory: PlayerMatchHistoryItem[] = [];
 
     userPlayers.forEach((playerRow) => {
       const tournament = tournamentsMap.get(playerRow.tournament_id);
@@ -261,15 +327,51 @@ export function computeGlobalLeaderboard(input: {
       let tDraws = 0;
       let tLosses = 0;
 
+      const maxKoRound = maxKoRoundByTournament.get(tournament.id) ?? 1;
+
       tMatches.forEach((m) => {
         const res = getMatchOutcomeForPlayer(m, playerRow.id);
         if (!res) return;
+
         tPlayed++;
         goalsFor += res.gf;
         goalsAgainst += res.ga;
         if (res.outcome === 'V') tWins++;
         else if (res.outcome === 'D') tLosses++;
         else tDraws++;
+
+        const oppPlayer = playersById.get(res.opponentPlayerId);
+        const oppProfile = oppPlayer?.user_id ? profilesById.get(oppPlayer.user_id) : undefined;
+
+        const roundLabel = formatMatchRoundLabel(
+          tournament.format,
+          m.round,
+          m.group_label,
+          maxKoRound,
+          lang
+        );
+
+        const playedAt =
+          m.admin_decided_at || m.updated_at || m.created_at || tournament.created_at;
+
+        matchHistory.push({
+          match: m,
+          tournament,
+          playerTeam: playerRow.team_name,
+          opponentPseudo:
+            oppProfile?.pseudo ?? oppPlayer?.pseudo ?? dict.players.opponentFallback,
+          opponentTeam: oppPlayer?.team_name ?? '—',
+          opponentAvatarUrl: oppProfile?.avatar_url ?? oppPlayer?.photo_url ?? null,
+          opponentUserId: oppPlayer?.user_id ?? null,
+          goalsFor: res.gf,
+          goalsAgainst: res.ga,
+          penaltiesFor: res.pf,
+          penaltiesAgainst: res.pa,
+          outcome: res.outcome,
+          roundLabel,
+          playedAt,
+          isForfeit: Boolean(m.is_forfeit),
+        });
       });
 
       totalMatches += tPlayed;
@@ -309,6 +411,27 @@ export function computeGlobalLeaderboard(input: {
         new Date(b.tournament.created_at).getTime() - new Date(a.tournament.created_at).getTime()
     );
 
+    // Tri chronologique ascendant pour extraire exactement les 5 derniers matchs validés
+    const chronologicalMatches = [...matchHistory].sort((a, b) => {
+      const ta = new Date(a.playedAt).getTime();
+      const tb = new Date(b.playedAt).getTime();
+      if (ta !== tb) return ta - tb;
+      return a.match.round - b.match.round || a.match.match_order - b.match.match_order;
+    });
+
+    const recentForm = chronologicalMatches.slice(-5).map((item) => item.outcome);
+
+    // Historique affiché du plus récent au plus ancien
+    matchHistory.sort((a, b) => {
+      const ta = new Date(a.playedAt).getTime();
+      const tb = new Date(b.playedAt).getTime();
+      if (ta !== tb) return tb - ta;
+      return b.match.round - a.match.round || b.match.match_order - a.match.match_order;
+    });
+
+    const winRate =
+      totalMatches > 0 ? Math.round((totalWins / totalMatches) * 100) : 0;
+
     return {
       profile,
       rank: 0,
@@ -321,10 +444,14 @@ export function computeGlobalLeaderboard(input: {
       wins: totalWins,
       draws: totalDraws,
       losses: totalLosses,
+      winRate,
       goalsFor,
       goalsAgainst,
+      goalDiff: goalsFor - goalsAgainst,
+      recentForm,
       referralsCount: referralsByUser.get(profile.id) ?? 0,
       history,
+      matchHistory,
     };
   });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Award, BookOpen, Check, ChevronRight, LogOut, Shield, ShieldAlert, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
 import { updateMyProfile, type UserMatchItem } from '../lib/tournamentApi';
@@ -23,13 +24,18 @@ export function ProfileView({
   onOpenGuide,
 }: ProfileViewProps) {
   const { user, profile, refreshProfile, signOut } = useAuth();
+  const { t } = useTranslation();
   const [pseudo, setPseudo] = useState(profile?.pseudo ?? '');
+  const [city, setCity] = useState(profile?.city ?? '');
+  const [university, setUniversity] = useState(profile?.university ?? '');
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setPseudo(profile?.pseudo ?? '');
+    setCity(profile?.city ?? '');
+    setUniversity(profile?.university ?? '');
   }, [profile]);
 
   if (!user) {
@@ -54,7 +60,7 @@ export function ProfileView({
     goalsFor += gf;
     if (gf > ga) wins++;
     else if (gf < ga) {
-      // défaite
+      // loss
     } else if (match.penalties1 !== null && match.penalties2 !== null) {
       const pf = isP1 ? match.penalties1 : match.penalties2;
       const pa = isP1 ? match.penalties2 : match.penalties1;
@@ -68,22 +74,28 @@ export function ProfileView({
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (pseudo.trim().length < 2) {
-      setError('Le pseudo doit contenir au moins 2 caractères.');
+      setError(t.errors.pseudoMinLength);
       return;
     }
     setSaving(true);
     setError(null);
     setSavedMsg(null);
     try {
-      await updateMyProfile(user.id, pseudo);
+      await updateMyProfile(user.id, pseudo, { city, university });
       await refreshProfile();
-      setSavedMsg('Profil mis à jour.');
+      setSavedMsg(t.profile.profileUpdated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la mise à jour.');
+      setError(translateErrorMessage(err, t, t.errors.updateProfileFailed));
     } finally {
       setSaving(false);
     }
   };
+
+  const titlesText = globalStats
+    ? `${globalStats.titles} ${
+        globalStats.titles > 1 ? t.common.titlePlural : t.common.titleSingular
+      }`
+    : '';
 
   return (
     <div className="max-w-xl mx-auto space-y-5 animate-enter">
@@ -91,9 +103,10 @@ export function ProfileView({
         <div className="hud-card rounded-2xl p-4 border-[#DC2626]/50 bg-[#DC2626]/10 flex items-start gap-3">
           <ShieldAlert className="w-5 h-5 text-[#F87171] shrink-0 mt-0.5" />
           <div className="text-sm text-[#FCA5A5]">
-            <div className="font-bold">Compte suspendu</div>
+            <div className="font-bold">{t.profile.suspendedTitle}</div>
             <p className="text-xs mt-0.5">
-              Motif : {profile.banned_reason || 'Sanction administrative'}.
+              {t.profile.suspendedReasonPrefix}{' '}
+              {profile.banned_reason || t.profile.adminSanctionFallback}.
             </p>
           </div>
         </div>
@@ -101,54 +114,55 @@ export function ProfileView({
 
       <div className="hud-card rounded-2xl p-6 flex items-center gap-4">
         <Avatar
-          name={profile?.pseudo || user.email || 'Joueur'}
+          name={profile?.pseudo || user.email || t.matches.table.player}
           src={profile?.avatar_url}
           size="lg"
         />
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold text-white truncate uppercase tracking-wide">
-            {profile?.pseudo || 'Joueur eFootball'}
+            {profile?.pseudo || user.email}
           </h1>
           <p className="text-sm text-[#B8C4E0] truncate">{user.email}</p>
           {globalStats && (
             <p className="text-xs text-[#FFE600] font-semibold mt-1">
-              Classement général : #{globalStats.rank} · {globalStats.points} pts ·{' '}
-              {globalStats.titles} titre{globalStats.titles > 1 ? 's' : ''}
+              {interpolate(t.profile.generalRankLine, {
+                rank: globalStats.rank,
+                points: globalStats.points,
+                titles: titlesText,
+              })}
             </p>
           )}
         </div>
       </div>
 
-      {/* Bilan global */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="hud-card rounded-2xl p-3.5 text-center">
           <div className="font-mono-num text-xl font-bold text-white">
             {finishedMatches.length}
           </div>
-          <div className="text-xs text-[#B8C4E0] mt-0.5">Matchs</div>
+          <div className="text-xs text-[#B8C4E0] mt-0.5">{t.profile.matchesLabel}</div>
         </div>
         <div className="hud-card rounded-2xl p-3.5 text-center">
           <div className="font-mono-num text-xl font-bold text-[#34D399]">{wins}</div>
-          <div className="text-xs text-[#B8C4E0] mt-0.5">Victoires</div>
+          <div className="text-xs text-[#B8C4E0] mt-0.5">{t.profile.winsLabel}</div>
         </div>
         <div className="hud-card rounded-2xl p-3.5 text-center">
           <div className="font-mono-num text-xl font-bold text-[#E2E8F0]">{draws}</div>
-          <div className="text-xs text-[#B8C4E0] mt-0.5">Nuls</div>
+          <div className="text-xs text-[#B8C4E0] mt-0.5">{t.profile.drawsLabel}</div>
         </div>
         <div className="hud-card rounded-2xl p-3.5 text-center">
           <div className="font-mono-num text-xl font-bold text-white">{goalsFor}</div>
-          <div className="text-xs text-[#B8C4E0] mt-0.5">Buts</div>
+          <div className="text-xs text-[#B8C4E0] mt-0.5">{t.profile.goalsLabel}</div>
         </div>
       </div>
 
-      {/* Parrainage & Profil public */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="hud-card rounded-2xl p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#FFE600]/15 border border-[#FFE600]/35 text-[#FFE600] flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs text-[#B8C4E0]">Joueurs parrainés</div>
+            <div className="text-xs text-[#B8C4E0]">{t.profile.referralsLabel}</div>
             <div className="font-mono-num text-lg font-bold text-white">
               {globalStats?.referralsCount ?? 0}
             </div>
@@ -166,8 +180,8 @@ export function ProfileView({
                 <Award className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-white">Mon profil public</div>
-                <div className="text-xs text-[#B8C4E0] truncate">Palmarès & historique</div>
+                <div className="text-sm font-bold text-white">{t.profile.publicProfileTitle}</div>
+                <div className="text-xs text-[#B8C4E0] truncate">{t.profile.publicProfileSub}</div>
               </div>
             </div>
             <ChevronRight className="w-5 h-5 text-[#FFE600] shrink-0" />
@@ -186,10 +200,8 @@ export function ProfileView({
               <Shield className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-bold text-white">Espace Administrateur</div>
-              <div className="text-xs text-[#B8C4E0] truncate">
-                Arbitrage des litiges, gestion globale des tournois et comptes
-              </div>
+              <div className="text-sm font-bold text-white">{t.profile.adminSpaceTitle}</div>
+              <div className="text-xs text-[#B8C4E0] truncate">{t.profile.adminSpaceSub}</div>
             </div>
           </div>
           <ChevronRight className="w-5 h-5 text-[#FFE600] shrink-0" />
@@ -204,18 +216,15 @@ export function ProfileView({
         >
           <div className="flex items-center gap-3 min-w-0">
             <BookOpen className="w-5 h-5 text-[#FFE600] shrink-0" />
-            <span className="text-sm font-semibold text-white">
-              Règlement & fonctionnement de la plateforme
-            </span>
+            <span className="text-sm font-semibold text-white">{t.profile.guideTitle}</span>
           </div>
           <ChevronRight className="w-4 h-4 text-[#B8C4E0] shrink-0" />
         </button>
       )}
 
-      {/* Édition du pseudo */}
       <form onSubmit={handleSave} className="hud-card rounded-2xl p-5 space-y-4">
         <h2 className="text-base font-bold text-white uppercase tracking-wide">
-          Informations joueur
+          {t.profile.playerInfoTitle}
         </h2>
 
         {error && (
@@ -232,7 +241,7 @@ export function ProfileView({
 
         <div>
           <label htmlFor="profile-pseudo" className="block text-sm font-medium text-[#E2E8F0] mb-1.5">
-            Pseudo eFootball
+            {t.profile.pseudoLabel}
           </label>
           <input
             id="profile-pseudo"
@@ -244,12 +253,41 @@ export function ProfileView({
           />
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="profile-city" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
+              {t.profile.cityLabel}
+            </label>
+            <input
+              id="profile-city"
+              type="text"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder={t.profile.cityPlaceholder}
+              className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+            />
+          </div>
+          <div>
+            <label htmlFor="profile-university" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
+              {t.profile.universityLabel}
+            </label>
+            <input
+              id="profile-university"
+              type="text"
+              value={university}
+              onChange={(e) => setUniversity(e.target.value)}
+              placeholder={t.profile.universityPlaceholder}
+              className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+            />
+          </div>
+        </div>
+
         <button
           type="submit"
           disabled={saving}
           className="w-full min-h-[48px] rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-sm font-bold transition-colors"
         >
-          {saving ? 'Enregistrement...' : 'Enregistrer'}
+          {saving ? t.common.saving : t.common.save}
         </button>
       </form>
 
@@ -259,7 +297,7 @@ export function ProfileView({
         className="w-full min-h-[48px] rounded-xl hud-card hover:border-[#F87171]/40 text-[#F87171] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
       >
         <LogOut className="w-4 h-4" />
-        <span>Se déconnecter</span>
+        <span>{t.profile.signOut}</span>
       </button>
     </div>
   );

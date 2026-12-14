@@ -1,20 +1,36 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, Plus, Shield, Trophy, User as UserIcon, Users } from 'lucide-react';
+import {
+  Award,
+  Calendar,
+  Home,
+  Newspaper,
+  Plus,
+  Shield,
+  Trophy,
+  User as UserIcon,
+  Users,
+} from 'lucide-react';
 import { AdminSpaceView } from './components/AdminSpaceView';
 import { CreateTournamentModal } from './components/CreateTournamentModal';
 import { HomeView } from './components/HomeView';
 import { MatchScoreModal } from './components/MatchScoreModal';
 import { MyMatchesView } from './components/MyMatchesView';
+import { NewsView } from './components/NewsView';
 import { PlatformGuideModal } from './components/PlatformGuideModal';
 import { PlayersDirectoryView } from './components/PlayersDirectoryView';
 import { ProfileView } from './components/ProfileView';
 import { PublicProfileView } from './components/PublicProfileView';
+import { SeasonOneView } from './components/SeasonOneView';
 import { SupabaseSetupNotice } from './components/SupabaseSetupNotice';
 import { TournamentDetailView } from './components/TournamentDetailView';
+import { TournamentsView } from './components/TournamentsView';
 import { GameplayBackdrop } from './components/ui/GameplayBackdrop';
+import { SpaceArenaCanvas } from './components/ui/SpaceArenaCanvas';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { LanguageProvider, translateErrorMessage, useTranslation } from './contexts/LanguageContext';
 import { isSuperAdminEmail } from './lib/admin';
 import { computeGlobalLeaderboard } from './lib/leaderboard';
+import { fetchEfootballNews } from './lib/newsApi';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   fetchLeaderboardBundle,
@@ -23,16 +39,29 @@ import {
   type AdminDashboardData,
   type UserMatchItem,
 } from './lib/tournamentApi';
-import type { Tournament } from './types/database';
-import messiNeymarWide from './assets/images/efootball_messi_neymar_wide_1796681353433.jpg';
-import messiNeymarMobile from './assets/images/efootball_messi_neymar_mobile_1796681353904.jpg';
+import type { EfootballNewsItem, Tournament } from './types/database';
+import arenaSilhouettesWide from './assets/images/arena_silhouettes_wide_1797201585112.jpg';
+import arenaSilhouettesMobile from './assets/images/arena_silhouettes_mobile_1797201583986.jpg';
 
-type NavTab = 'tournaments' | 'players' | 'my_matches' | 'admin' | 'profile';
+type NavTab =
+  | 'home'
+  | 'tournaments'
+  | 'season1'
+  | 'news'
+  | 'players'
+  | 'my_matches'
+  | 'admin'
+  | 'profile';
 
 const REF_STORAGE_KEY = 'efoot_referrer_user_id';
 
-function getInitialTournamentIdFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
+function getInitialRouteState(): {
+  tournamentId: string | null;
+  isSeason1: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { tournamentId: null, isSeason1: false };
+  }
   const params = new URLSearchParams(window.location.search);
   const ref = params.get('ref');
   if (ref && ref.trim()) {
@@ -42,8 +71,12 @@ function getInitialTournamentIdFromUrl(): string | null {
       // ignore storage errors
     }
   }
-  const val = params.get('tournoi');
-  return val && val.trim() ? val.trim() : null;
+  const tournoi = params.get('tournoi');
+  const saison = params.get('saison');
+  return {
+    tournamentId: tournoi && tournoi.trim() ? tournoi.trim() : null,
+    isSeason1: saison === '1',
+  };
 }
 
 function getStoredReferrerId(): string | null {
@@ -59,11 +92,18 @@ function getStoredReferrerId(): string | null {
 
 function MainApp() {
   const { user } = useAuth();
+  const { lang, setLang, t } = useTranslation();
   const isSuperAdmin = isSuperAdminEmail(user?.email);
-  const [activeNav, setActiveNav] = useState<NavTab>('tournaments');
-  const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(() =>
-    getInitialTournamentIdFromUrl()
+
+  const initialRoute = useMemo(() => getInitialRouteState(), []);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(
+    initialRoute.tournamentId
   );
+  const [activeNav, setActiveNav] = useState<NavTab>(() => {
+    if (initialRoute.tournamentId) return 'tournaments';
+    if (initialRoute.isSeason1) return 'season1';
+    return 'home';
+  });
   const [selectedPublicProfileUserId, setSelectedPublicProfileUserId] = useState<string | null>(
     null
   );
@@ -78,6 +118,9 @@ function MainApp() {
   const [leaderboardBundle, setLeaderboardBundle] = useState<AdminDashboardData | null>(null);
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
 
+  const [newsItems, setNewsItems] = useState<EfootballNewsItem[]>([]);
+  const [loadingNews, setLoadingNews] = useState(false);
+
   const [myMatches, setMyMatches] = useState<UserMatchItem[]>([]);
   const [loadingMyMatches, setLoadingMyMatches] = useState(false);
   const [selectedMyMatch, setSelectedMyMatch] = useState<UserMatchItem | null>(null);
@@ -87,8 +130,13 @@ function MainApp() {
     const url = new URL(window.location.href);
     if (activeNav === 'tournaments' && selectedTournamentId) {
       url.searchParams.set('tournoi', selectedTournamentId);
+      url.searchParams.delete('saison');
+    } else if (activeNav === 'season1') {
+      url.searchParams.set('saison', '1');
+      url.searchParams.delete('tournoi');
     } else {
       url.searchParams.delete('tournoi');
+      url.searchParams.delete('saison');
     }
     window.history.replaceState({}, '', url.toString());
   }, [activeNav, selectedTournamentId]);
@@ -104,13 +152,11 @@ function MainApp() {
       const list = await fetchTournaments();
       setTournaments(list);
     } catch (err) {
-      setTournamentsError(
-        err instanceof Error ? err.message : 'Erreur lors du chargement des tournois.'
-      );
+      setTournamentsError(translateErrorMessage(err, t, t.errors.tournamentsLoad));
     } finally {
       setLoadingTournaments(false);
     }
-  }, []);
+  }, [t]);
 
   const loadLeaderboard = useCallback(async () => {
     if (!isSupabaseConfigured) return;
@@ -122,6 +168,19 @@ function MainApp() {
       // non bloquant
     } finally {
       setLoadingLeaderboard(false);
+    }
+  }, []);
+
+  const loadNews = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    setLoadingNews(true);
+    try {
+      const list = await fetchEfootballNews(40);
+      setNewsItems(list);
+    } catch {
+      // conserve les anciennes actus si l'appel échoue
+    } finally {
+      setLoadingNews(false);
     }
   }, []);
 
@@ -144,7 +203,8 @@ function MainApp() {
   useEffect(() => {
     loadTournaments();
     loadLeaderboard();
-  }, [loadTournaments, loadLeaderboard]);
+    loadNews();
+  }, [loadTournaments, loadLeaderboard, loadNews]);
 
   useEffect(() => {
     loadMyMatches();
@@ -152,7 +212,17 @@ function MainApp() {
 
   const globalPlayersStats = useMemo(() => {
     if (!leaderboardBundle) return [];
-    return computeGlobalLeaderboard(leaderboardBundle);
+    return computeGlobalLeaderboard(leaderboardBundle, lang);
+  }, [leaderboardBundle, lang]);
+
+  const playerCountsByTournament = useMemo(() => {
+    const map = new Map<string, number>();
+    leaderboardBundle?.players.forEach((p) => {
+      if (!p.registration_status || p.registration_status === 'approved') {
+        map.set(p.tournament_id, (map.get(p.tournament_id) ?? 0) + 1);
+      }
+    });
+    return map;
   }, [leaderboardBundle]);
 
   const myGlobalStats = useMemo(() => {
@@ -190,117 +260,196 @@ function MainApp() {
       (i.match.cancel_status === 'pending' && i.match.cancel_requested_by !== user?.id)
   ).length;
 
+  const isHomeView = activeNav === 'home' && !selectedPublicProfileStats;
+
   return (
     <div className="min-h-screen arena-canvas text-[#F8FAFC] flex flex-col relative">
-      {/* Arrière-plan officiel épuré eFootball avec Messi et Neymar */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
-      >
-        <img
-          src={messiNeymarWide}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="hidden sm:block w-full h-full object-cover object-top opacity-35 arena-hero-pan"
-        />
-        <img
-          src={messiNeymarMobile}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="sm:hidden w-full h-full object-cover object-top opacity-40 arena-hero-pan"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#04091E]/45 via-[#050B24]/78 to-[#04091E]/95" />
-      </div>
+      {isHomeView ? (
+        <SpaceArenaCanvas />
+      ) : (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
+          >
+            <img
+              src={arenaSilhouettesWide}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="hidden sm:block w-full h-full object-cover object-center opacity-35 arena-hero-pan"
+            />
+            <img
+              src={arenaSilhouettesMobile}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="sm:hidden w-full h-full object-cover object-center opacity-40 arena-hero-pan"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#04091E]/45 via-[#050B24]/78 to-[#04091E]/95" />
+          </div>
 
-      {/* Animations tactiques de jeu et faisceaux de stade */}
-      <GameplayBackdrop />
+          <GameplayBackdrop />
+        </>
+      )}
 
-      {/* Barre supérieure épurée */}
-      <header className="sticky top-0 z-30 h-12 md:h-16 bg-[#050B24]/80 backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-6xl mx-auto h-full px-4 flex items-center justify-between gap-8">
+      {/* Menu flottant aux bords arrondis */}
+      <header className="sticky top-2.5 sm:top-3 z-30 px-3 sm:px-4">
+        <div className="max-w-6xl mx-auto h-14 sm:h-16 px-3 sm:px-5 rounded-full bg-[#070B1E]/82 backdrop-blur-xl border border-white/[0.11] shadow-[0_14px_40px_-14px_rgba(2,5,18,0.9),0_0_24px_-12px_rgba(139,92,246,0.28)] flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => handleTabChange('tournaments')}
-            className="text-base md:text-lg font-display font-bold tracking-wider uppercase text-white whitespace-nowrap shrink-0 min-h-[48px] flex items-center"
+            onClick={() => handleTabChange('home')}
+            className="text-xs sm:text-sm lg:text-base font-display font-bold tracking-wider uppercase text-white whitespace-nowrap shrink-0 min-h-[48px] flex items-center"
           >
-            eFoot <span className="text-[#FFE600] ml-1.5">Manager</span>
+            {t.common.brandTop}{' '}
+            <span className="text-[#FFE600] ml-1.5">{t.common.brandBottom}</span>
           </button>
 
-          {/* Navigation desktop (5 liens simples) */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+          {/* Navigation desktop */}
+          <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-xs xl:text-sm font-medium">
             <button
               type="button"
-              onClick={() => handleTabChange('tournaments')}
+              onClick={() => handleTabChange('home')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'tournaments'
+                activeNav === 'home' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              Tournois
+              {t.nav.home}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange('tournaments')}
+              className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
+                activeNav === 'tournaments' && !selectedPublicProfileStats
+                  ? 'text-[#FFE600] font-semibold'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {t.nav.tournaments}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange('season1')}
+              className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
+                activeNav === 'season1' && !selectedPublicProfileStats
+                  ? 'text-[#FFE600] font-semibold'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {t.nav.season1}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange('news')}
+              className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
+                activeNav === 'news' && !selectedPublicProfileStats
+                  ? 'text-[#FFE600] font-semibold'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {t.nav.news}
             </button>
             <button
               type="button"
               onClick={() => handleTabChange('players')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'players'
+                activeNav === 'players' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              Joueurs
+              {t.nav.players}
             </button>
             <button
               type="button"
               onClick={() => handleTabChange('my_matches')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'my_matches'
+                activeNav === 'my_matches' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              Mes matchs{pendingActionCount > 0 ? ` (${pendingActionCount})` : ''}
+              {t.nav.myMatches}
+              {pendingActionCount > 0 ? ` (${pendingActionCount})` : ''}
             </button>
             <button
               type="button"
               onClick={() => handleTabChange('admin')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'admin'
+                activeNav === 'admin' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              Admin
+              {t.nav.admin}
             </button>
             <button
               type="button"
               onClick={() => handleTabChange('profile')}
               className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'profile'
+                activeNav === 'profile' && !selectedPublicProfileStats
                   ? 'text-[#FFE600] font-semibold'
                   : 'text-[#B8C4E0] hover:text-white'
               }`}
             >
-              Profil
+              {t.nav.profile}
             </button>
           </nav>
 
-          {/* Action principale desktop */}
-          <div className="hidden md:flex items-center shrink-0">
+          {/* Bouton FR | EN (visible sur mobile et desktop) + Créer un tournoi */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label={t.nav.languageToggleAria}
+              className="flex items-center rounded-full bg-[#0D1538] border border-white/15 p-0.5 shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('fr')}
+                aria-pressed={lang === 'fr'}
+                className={`min-h-[36px] min-w-[34px] px-2 rounded-full text-[11px] font-bold transition-colors ${
+                  lang === 'fr'
+                    ? 'bg-[#FFE600] text-[#050B24]'
+                    : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                FR
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`min-h-[36px] min-w-[34px] px-2 rounded-full text-[11px] font-bold transition-colors ${
+                  lang === 'en'
+                    ? 'bg-[#FFE600] text-[#050B24]'
+                    : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="min-h-[40px] px-4 rounded-xl hud-btn-primary text-[#050B24] text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3 sm:px-4 rounded-full hud-btn-primary text-[#050B24] text-xs font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Créer un tournoi</span>
+              <span className="hidden sm:inline">{t.nav.createTournament}</span>
+              <span className="sm:hidden">{t.common.create}</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Contenu principal */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 pt-5 pb-24 md:pb-12">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 pt-6 pb-24 lg:pb-14">
         {!isSupabaseConfigured && <SupabaseSetupNotice />}
 
         {selectedPublicProfileStats ? (
@@ -312,11 +461,39 @@ function MainApp() {
               setActiveNav('tournaments');
               setSelectedTournamentId(id);
             }}
+            onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
           />
         ) : (
           <>
-            {activeNav === 'tournaments' && !selectedTournamentId && (
+            {activeNav === 'home' && (
               <HomeView
+                tournaments={tournaments}
+                playerCountsByTournament={playerCountsByTournament}
+                topPlayers={globalPlayersStats.slice(0, 3)}
+                latestNews={newsItems}
+                loadingTournaments={loadingTournaments}
+                loadingLeaderboard={loadingLeaderboard && !leaderboardBundle}
+                loadingNews={loadingNews && newsItems.length === 0}
+                error={tournamentsError}
+                onSelectTournament={(id) => {
+                  setActiveNav('tournaments');
+                  setSelectedTournamentId(id);
+                }}
+                onViewTournaments={() => {
+                  setSelectedTournamentId(null);
+                  setActiveNav('tournaments');
+                }}
+                onViewPlayers={() => setActiveNav('players')}
+                onViewNews={() => setActiveNav('news')}
+                onViewSeasonOne={() => setActiveNav('season1')}
+                onSelectProfile={(uid) => setSelectedPublicProfileUserId(uid)}
+                onOpenCreate={handleOpenCreate}
+                onRefresh={loadTournaments}
+              />
+            )}
+
+            {activeNav === 'tournaments' && !selectedTournamentId && (
+              <TournamentsView
                 tournaments={tournaments}
                 loading={loadingTournaments}
                 error={tournamentsError}
@@ -348,6 +525,18 @@ function MainApp() {
                   loadLeaderboard();
                   setSelectedPublicProfileUserId(uid);
                 }}
+              />
+            )}
+
+            {activeNav === 'season1' && (
+              <SeasonOneView onRequireAuth={() => handleTabChange('profile')} />
+            )}
+
+            {activeNav === 'news' && (
+              <NewsView
+                items={newsItems}
+                loading={loadingNews && newsItems.length === 0}
+                onRefreshNews={loadNews}
               />
             )}
 
@@ -402,86 +591,128 @@ function MainApp() {
         )}
       </main>
 
-      {/* Barre de navigation mobile en bas (zones tactiles >= 48px) */}
+      {/* Barre de navigation flottante mobile en bas */}
       <nav
-        aria-label="Navigation principale"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#050B24]/92 backdrop-blur-xl border-t border-white/[0.1] flex items-center"
+        aria-label={t.nav.mainAria}
+        className="lg:hidden fixed bottom-2.5 left-2.5 right-2.5 z-40 h-14 rounded-2xl bg-[#070B1E]/92 backdrop-blur-xl border border-white/[0.12] shadow-[0_12px_32px_rgba(2,4,14,0.9)] flex items-center overflow-x-auto no-scrollbar px-1"
       >
         <button
           type="button"
+          onClick={() => handleTabChange('home')}
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+            activeNav === 'home' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+          }`}
+        >
+          {activeNav === 'home' && (
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+          )}
+          <Home className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.home}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleTabChange('tournaments')}
-          className={`flex-1 min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
             activeNav === 'tournaments' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
           {activeNav === 'tournaments' && (
-            <span className="absolute top-0 w-9 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
-          <Trophy className="w-5 h-5" />
-          <span className="text-[10px] font-medium">Tournois</span>
+          <Trophy className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.tournaments}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange('season1')}
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+            activeNav === 'season1' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+          }`}
+        >
+          {activeNav === 'season1' && (
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+          )}
+          <Award className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.season1}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange('news')}
+          className={`flex-1 min-w-[56px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+            activeNav === 'news' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+          }`}
+        >
+          {activeNav === 'news' && (
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+          )}
+          <Newspaper className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.news}</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('players')}
-          className={`flex-1 min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
             activeNav === 'players' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
           {activeNav === 'players' && (
-            <span className="absolute top-0 w-9 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
-          <Users className="w-5 h-5" />
-          <span className="text-[10px] font-medium">Joueurs</span>
+          <Users className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.players}</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('my_matches')}
-          className={`flex-1 min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
             activeNav === 'my_matches' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
           {activeNav === 'my_matches' && (
-            <span className="absolute top-0 w-9 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
           <div className="relative">
-            <Calendar className="w-5 h-5" />
+            <Calendar className="w-[18px] h-[18px]" />
             {pendingActionCount > 0 && (
-              <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#FFE600] text-[#050B24] font-mono-num text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-2 min-w-[15px] h-3.5 px-1 rounded-full bg-[#FFE600] text-[#050B24] font-mono-num text-[9px] font-bold flex items-center justify-center">
                 {pendingActionCount}
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium">Matchs</span>
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.matchesMobile}</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('admin')}
-          className={`flex-1 min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`flex-1 min-w-[56px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
             activeNav === 'admin' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
           {activeNav === 'admin' && (
-            <span className="absolute top-0 w-9 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
-          <Shield className="w-5 h-5" />
-          <span className="text-[10px] font-medium">Admin</span>
+          <Shield className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.admin}</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('profile')}
-          className={`flex-1 min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+          className={`flex-1 min-w-[56px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
             activeNav === 'profile' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
           }`}
         >
           {activeNav === 'profile' && (
-            <span className="absolute top-0 w-9 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
           )}
-          <UserIcon className="w-5 h-5" />
-          <span className="text-[10px] font-medium">Profil</span>
+          <UserIcon className="w-[18px] h-[18px]" />
+          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.profile}</span>
         </button>
       </nav>
 
@@ -524,8 +755,10 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <MainApp />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

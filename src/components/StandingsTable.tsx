@@ -1,3 +1,4 @@
+import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import { getPlayerForm } from '../lib/formatters';
 import type { Match, StandingRow, TournamentFormat } from '../types/database';
 import { Avatar } from './ui/Avatar';
@@ -16,17 +17,20 @@ export function StandingsTable({
   matches,
   onSelectPlayer,
 }: StandingsTableProps) {
+  const { t } = useTranslation();
+
   if (standings.length === 0) {
     return (
       <div className="hud-card rounded-2xl p-8 text-center text-sm text-[#A1A1AA]">
-        Le classement apparaîtra dès que les joueurs seront inscrits.
+        {t.matches.noStandingsYet}
       </div>
     );
   }
 
+  const generalKey = '__general__';
   const groups = new Map<string, StandingRow[]>();
   standings.forEach((row) => {
-    const key = format === 'groups_knockout' ? row.group_label || 'Général' : 'Général';
+    const key = format === 'groups_knockout' ? row.group_label || generalKey : generalKey;
     const list = groups.get(key) ?? [];
     list.push(row);
     groups.set(key, list);
@@ -39,18 +43,20 @@ export function StandingsTable({
       {groupKeys.map((key) => {
         const rows = groups.get(key) ?? [];
         const groupMatches =
-          format === 'groups_knockout' && key !== 'Général'
+          format === 'groups_knockout' && key !== generalKey
             ? matches.filter((m) => m.group_label === key)
             : matches;
 
         return (
           <div key={key} className="hud-card rounded-2xl overflow-hidden">
-            {format === 'groups_knockout' && key !== 'Général' && (
+            {format === 'groups_knockout' && key !== generalKey && (
               <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between">
                 <h3 className="text-sm font-display font-bold uppercase tracking-wider text-white">
-                  Groupe {key}
+                  {interpolate(t.statuses.rounds.group, { g: key })}
                 </h3>
-                <span className="text-xs text-[#FFE600] font-medium">Top 2 qualifiés</span>
+                <span className="text-xs text-[#FFE600] font-medium">
+                  {t.matches.top2Qualified}
+                </span>
               </div>
             )}
 
@@ -59,14 +65,29 @@ export function StandingsTable({
                 <thead>
                   <tr className="border-b border-white/[0.08] bg-[#050B24]/60 text-[11px] font-semibold text-[#94A3B8]">
                     <th className="py-3 pl-4 pr-2 w-10 text-center">#</th>
-                    <th className="py-3 px-2">Joueur</th>
-                    <th className="py-3 px-2 text-center w-10" title="Matchs joués">MJ</th>
-                    <th className="py-3 px-2 text-center w-10" title="Gagnés">G</th>
-                    <th className="py-3 px-2 text-center w-10" title="Nuls">N</th>
-                    <th className="py-3 px-2 text-center w-10" title="Perdus">P</th>
-                    <th className="py-3 px-2 text-center w-12" title="Différence de buts">DB</th>
-                    <th className="py-3 px-2 text-center w-12 text-white" title="Points">Pts</th>
-                    <th className="py-3 pl-2 pr-4 text-right w-32">Forme</th>
+                    <th className="py-3 px-2">{t.matches.table.player}</th>
+                    <th className="py-3 px-2 text-center w-10" title={t.matches.table.playedTitle}>
+                      {t.common.matchesShort}
+                    </th>
+                    <th className="py-3 px-2 text-center w-10" title={t.matches.table.wonTitle}>
+                      {t.common.winsShort}
+                    </th>
+                    <th className="py-3 px-2 text-center w-10" title={t.matches.table.drawnTitle}>
+                      {t.common.drawsShort}
+                    </th>
+                    <th className="py-3 px-2 text-center w-10" title={t.matches.table.lostTitle}>
+                      {t.common.lossesShort}
+                    </th>
+                    <th className="py-3 px-2 text-center w-12" title={t.matches.table.gdTitle}>
+                      {t.common.goalDiffShort}
+                    </th>
+                    <th
+                      className="py-3 px-2 text-center w-12 text-white"
+                      title={t.matches.table.ptsTitle}
+                    >
+                      {t.common.pts}
+                    </th>
+                    <th className="py-3 pl-2 pr-4 text-right w-32">{t.matches.table.form}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">

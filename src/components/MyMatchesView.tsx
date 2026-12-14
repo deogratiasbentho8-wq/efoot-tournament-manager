@@ -1,4 +1,5 @@
 import { AlertTriangle, Calendar, CheckCircle2, Clock, Hourglass } from 'lucide-react';
+import { useTranslation } from '../contexts/LanguageContext';
 import { formatMatchStatus, formatRemainingTime } from '../lib/formatters';
 import type { UserMatchItem } from '../lib/tournamentApi';
 import { Avatar } from './ui/Avatar';
@@ -18,20 +19,22 @@ export function MyMatchesView({
   onSelectMatch,
   onGoToProfile,
 }: MyMatchesViewProps) {
+  const { lang, t } = useTranslation();
+
   if (!userId) {
     return (
       <div className="hud-card rounded-2xl p-8 text-center animate-enter">
         <Calendar className="w-10 h-10 text-[#FFE600] mx-auto mb-3" />
-        <h1 className="text-xl font-bold text-white">Vos matchs eFootball</h1>
+        <h1 className="text-xl font-bold text-white">{t.myMatches.guestTitle}</h1>
         <p className="text-sm text-[#B8C4E0] mt-1 max-w-sm mx-auto">
-          Connectez-vous pour consulter vos rencontres à jouer, gérer les dates limites et déclarer vos scores avec capture d’écran.
+          {t.myMatches.guestSubtitle}
         </p>
         <button
           type="button"
           onClick={onGoToProfile}
           className="mt-5 min-h-[48px] px-6 rounded-xl hud-btn-primary text-[#050B24] text-sm font-bold transition-colors"
         >
-          Se connecter
+          {t.myMatches.signInBtn}
         </button>
       </div>
     );
@@ -47,10 +50,18 @@ export function MyMatchesView({
   return (
     <div className="space-y-6 animate-enter">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Mes matchs</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight uppercase">
+          {t.myMatches.title}
+        </h1>
         <p className="text-sm text-[#B8C4E0] mt-0.5">
-          {actionable.length} rencontre{actionable.length > 1 ? 's' : ''} en attente ·{' '}
-          {completed.length} terminée{completed.length > 1 ? 's' : ''}
+          {actionable.length}{' '}
+          {actionable.length > 1
+            ? t.myMatches.pendingCountPlural
+            : t.myMatches.pendingCountSingular}{' '}
+          · {completed.length}{' '}
+          {completed.length > 1
+            ? t.myMatches.completedCountPlural
+            : t.myMatches.completedCountSingular}
         </p>
       </div>
 
@@ -63,16 +74,18 @@ export function MyMatchesView({
       ) : items.length === 0 ? (
         <div className="hud-card rounded-2xl p-8 text-center">
           <Calendar className="w-10 h-10 text-[#94A3B8] mx-auto mb-3" />
-          <h2 className="text-base font-bold text-white">Aucun match assigné</h2>
+          <h2 className="text-base font-bold text-white">{t.myMatches.emptyTitle}</h2>
           <p className="text-sm text-[#B8C4E0] mt-1 max-w-sm mx-auto">
-            Inscrivez-vous à un tournoi ou attendez le lancement pour voir apparaître vos matchs ici.
+            {t.myMatches.emptySubtitle}
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {actionable.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-[#D4D4D8]">À jouer ou à valider</h2>
+              <h2 className="text-sm font-semibold text-[#D4D4D8]">
+                {t.myMatches.actionableTitle}
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {actionable.map((item) => {
                   const needsMyDeclaration =
@@ -84,7 +97,11 @@ export function MyMatchesView({
                   const hasCancelRequest =
                     item.match.cancel_status === 'pending' &&
                     item.match.cancel_requested_by !== userId;
-                  const deadlineInfo = formatRemainingTime(item.match.deadline_at);
+                  const deadlineInfo = formatRemainingTime(
+                    item.match.deadline_at,
+                    Date.now(),
+                    lang
+                  );
 
                   return (
                     <button
@@ -112,25 +129,25 @@ export function MyMatchesView({
                             <Clock className="w-3.5 h-3.5" />
                           )}
                           {hasExtRequest
-                            ? 'Demande +48 h à traiter'
+                            ? t.myMatches.extRequestBadge
                             : hasCancelRequest
-                            ? 'Annulation proposée'
+                            ? t.myMatches.cancelRequestBadge
                             : needsMyDeclaration
-                            ? 'Déclarez votre score'
-                            : formatMatchStatus(item.match.status)}
+                            ? t.myMatches.declareScoreBadge
+                            : formatMatchStatus(item.match.status, lang)}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <Avatar
-                            name={item.player1?.pseudo ?? 'À déterminer'}
+                            name={item.player1?.pseudo ?? t.common.tbd}
                             src={item.player1?.photo_url}
                             size="sm"
                           />
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-white truncate">
-                              {item.player1?.pseudo ?? 'À déterminer'}
+                              {item.player1?.pseudo ?? t.common.tbd}
                             </div>
                             <div className="text-xs text-[#71717A] truncate">
                               {item.player1?.team_name ?? '—'}
@@ -141,20 +158,20 @@ export function MyMatchesView({
                         <div className="hud-score-box px-3 py-1 rounded-xl font-mono-num text-base font-bold text-white shrink-0">
                           {item.match.score1 !== null && item.match.score2 !== null
                             ? `${item.match.score1} - ${item.match.score2}`
-                            : 'VS'}
+                            : t.common.vs}
                         </div>
 
                         <div className="flex items-center justify-end gap-2.5 min-w-0 flex-1 text-right">
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-white truncate">
-                              {item.player2?.pseudo ?? 'À déterminer'}
+                              {item.player2?.pseudo ?? t.common.tbd}
                             </div>
                             <div className="text-xs text-[#71717A] truncate">
                               {item.player2?.team_name ?? '—'}
                             </div>
                           </div>
                           <Avatar
-                            name={item.player2?.pseudo ?? 'À déterminer'}
+                            name={item.player2?.pseudo ?? t.common.tbd}
                             src={item.player2?.photo_url}
                             size="sm"
                           />
@@ -185,7 +202,7 @@ export function MyMatchesView({
           {completed.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-sm font-semibold text-[#D4D4D8] uppercase tracking-wide">
-                Historique
+                {t.myMatches.historyTitle}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {completed.map((item) => (
@@ -206,10 +223,10 @@ export function MyMatchesView({
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {item.match.status === 'cancelled'
-                          ? 'Annulé'
+                          ? t.statuses.match.cancelled
                           : item.match.is_forfeit
-                          ? 'Forfait'
-                          : 'Terminé'}
+                          ? t.common.forfeit
+                          : t.statuses.match.finished}
                       </span>
                     </div>
 

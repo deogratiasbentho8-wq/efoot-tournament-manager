@@ -1,3 +1,5 @@
+import { getDictionary, interpolate } from '../contexts/LanguageContext';
+import type { Language } from '../i18n/types';
 import type {
   FormResult,
   Match,
@@ -7,74 +9,63 @@ import type {
   TournamentStatus,
 } from '../types/database';
 
-export function formatTournamentType(format: TournamentFormat): string {
-  switch (format) {
-    case 'league':
-      return 'Championnat';
-    case 'knockout':
-      return 'Élimination directe';
-    case 'groups_knockout':
-      return 'Groupes + Phase finale';
-  }
+export function formatTournamentType(format: TournamentFormat, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  return t.formats[format];
 }
 
-export function formatTournamentStatus(status: TournamentStatus): string {
-  switch (status) {
-    case 'draft':
-      return 'Inscriptions ouvertes';
-    case 'ongoing':
-      return 'En cours';
-    case 'finished':
-      return 'Terminé';
-  }
+export function formatTournamentStatus(status: TournamentStatus, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  return t.statuses.tournament[status];
 }
 
-export function formatRegistrationMode(mode?: RegistrationMode): string {
-  return mode === 'on_request' ? 'Sur demande (validation admin)' : 'Automatique';
+export function formatRegistrationMode(mode?: RegistrationMode, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  return mode === 'on_request'
+    ? t.statuses.registration.on_requestFull
+    : t.statuses.registration.automatic;
 }
 
-export function formatMatchStatus(status: MatchStatus): string {
-  switch (status) {
-    case 'scheduled':
-      return 'À jouer';
-    case 'pending_confirmation':
-      return 'En attente de confirmation';
-    case 'disputed':
-      return 'Litige';
-    case 'finished':
-      return 'Terminé';
-    case 'cancelled':
-      return 'Annulé';
-  }
+export function formatMatchStatus(status: MatchStatus, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  return t.statuses.match[status];
 }
 
-export function formatBracketMatchDisplayStatus(match: Match): {
+export function formatBracketMatchDisplayStatus(
+  match: Match,
+  lang: Language = 'fr'
+): {
   label: string;
   tone: 'upcoming' | 'ready' | 'pending' | 'disputed' | 'finished' | 'cancelled';
 } {
+  const t = getDictionary(lang);
   if (match.status === 'cancelled') {
-    return { label: 'Annulé', tone: 'cancelled' };
+    return { label: t.statuses.match.cancelled, tone: 'cancelled' };
   }
   if (match.status === 'finished') {
-    return { label: match.is_forfeit ? 'Terminé · Forfait' : 'Terminé', tone: 'finished' };
+    return {
+      label: match.is_forfeit ? t.statuses.match.finishedForfeit : t.statuses.match.finished,
+      tone: 'finished',
+    };
   }
   if (match.status === 'disputed') {
-    return { label: 'Litige', tone: 'disputed' };
+    return { label: t.statuses.match.disputed, tone: 'disputed' };
   }
   if (match.status === 'pending_confirmation') {
-    return { label: 'En attente de confirmation', tone: 'pending' };
+    return { label: t.statuses.match.pending_confirmation, tone: 'pending' };
   }
   if (!match.player1_id || !match.player2_id) {
-    return { label: 'À venir', tone: 'upcoming' };
+    return { label: t.statuses.match.upcoming, tone: 'upcoming' };
   }
-  return { label: 'À jouer', tone: 'ready' };
+  return { label: t.statuses.match.scheduled, tone: 'ready' };
 }
 
-export function formatTournamentDate(dateStr?: string | null): string {
-  if (!dateStr) return 'À définir';
+export function formatTournamentDate(dateStr?: string | null, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  if (!dateStr) return t.statuses.dates.tbd;
   const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return 'À définir';
-  return new Intl.DateTimeFormat('fr-FR', {
+  if (Number.isNaN(date.getTime())) return t.statuses.dates.tbd;
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'fr-FR', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -83,20 +74,34 @@ export function formatTournamentDate(dateStr?: string | null): string {
   }).format(date);
 }
 
+export function formatCalendarDate(dateStr?: string | null, lang: Language = 'fr'): string {
+  const t = getDictionary(lang);
+  if (!dateStr) return t.statuses.dates.tbd;
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return t.statuses.dates.tbd;
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function formatRemainingTime(
   deadlineIso?: string | null,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  lang: Language = 'fr'
 ): {
   label: string;
   expired: boolean;
   urgent: boolean;
 } {
+  const t = getDictionary(lang);
   if (!deadlineIso) {
-    return { label: 'Aucune date limite fixée', expired: false, urgent: false };
+    return { label: t.statuses.dates.noDeadline, expired: false, urgent: false };
   }
   const target = new Date(deadlineIso).getTime();
   if (Number.isNaN(target)) {
-    return { label: 'Aucune date limite fixée', expired: false, urgent: false };
+    return { label: t.statuses.dates.noDeadline, expired: false, urgent: false };
   }
 
   const diffMs = target - nowMs;
@@ -106,45 +111,79 @@ export function formatRemainingTime(
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
   const minutes = totalMinutes % 60;
 
+  const dUnit = t.statuses.dates.dayShort;
+  const hUnit = t.statuses.dates.hourShort;
+  const mUnit = t.statuses.dates.minuteShort;
+
   let duration = '';
   if (days > 0) {
-    duration = `${days} j ${hours} h`;
+    duration = `${days} ${dUnit} ${hours} ${hUnit}`;
   } else if (hours > 0) {
-    duration = `${hours} h ${minutes} min`;
+    duration = `${hours} ${hUnit} ${minutes} ${mUnit}`;
   } else {
-    duration = `${Math.max(1, minutes)} min`;
+    duration = `${Math.max(1, minutes)} ${mUnit}`;
   }
 
   if (diffMs <= 0) {
     return {
-      label: `Date limite dépassée depuis ${duration}`,
+      label: interpolate(t.statuses.dates.deadlineExpired, { duration }),
       expired: true,
       urgent: true,
     };
   }
 
   return {
-    label: `Temps restant : ${duration}`,
+    label: interpolate(t.statuses.dates.timeRemaining, { duration }),
     expired: false,
     urgent: diffMs < 12 * 60 * 60 * 1000,
   };
 }
 
-export function getKnockoutRoundLabel(roundIndexFromEnd: number): string {
+export function getKnockoutRoundLabel(
+  roundIndexFromEnd: number,
+  lang: Language = 'fr'
+): string {
+  const t = getDictionary(lang);
   switch (roundIndexFromEnd) {
     case 0:
-      return 'Finale';
+      return t.statuses.rounds.final;
     case 1:
-      return 'Demi-finales';
+      return t.statuses.rounds.semis;
     case 2:
-      return 'Quarts de finale';
+      return t.statuses.rounds.quarters;
     case 3:
-      return 'Huitièmes de finale';
+      return t.statuses.rounds.round16;
     case 4:
-      return 'Seizièmes de finale';
+      return t.statuses.rounds.round32;
     default:
-      return 'Tour préliminaire';
+      return t.statuses.rounds.preliminary;
   }
+}
+
+export function formatMatchRoundLabel(
+  format: TournamentFormat,
+  round: number,
+  groupLabel: string | null,
+  maxKoRound: number,
+  lang: Language = 'fr'
+): string {
+  const t = getDictionary(lang);
+  if (format === 'league') {
+    return interpolate(t.statuses.rounds.matchday, { n: round });
+  }
+  if (format === 'groups_knockout' && groupLabel) {
+    return interpolate(t.statuses.rounds.groupMatchday, { g: groupLabel, n: round });
+  }
+  return getKnockoutRoundLabel(Math.max(0, maxKoRound - round), lang);
+}
+
+export function formatFormLetter(res: FormResult, lang: Language = 'fr'): string {
+  if (lang === 'en') {
+    if (res === 'V') return 'W';
+    if (res === 'N') return 'D';
+    return 'L';
+  }
+  return res;
 }
 
 export function isEliminationMatch(
