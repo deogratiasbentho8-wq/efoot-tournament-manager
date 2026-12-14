@@ -1,27 +1,38 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Award, BookOpen, Check, ChevronRight, LogOut, Shield, ShieldAlert, Users } from 'lucide-react';
+import { Award, BookOpen, Check, ChevronRight, LogOut, Shield, ShieldAlert, Swords, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { getSortedCountries } from '../lib/countries';
+import {
+  formatFriendlyCity,
+  formatFriendlyUniversity,
+  getDivisionBadgeStyle,
+  getFriendlyDivision,
+} from '../lib/friendlyLeagueData';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
 import { updateMyProfile, type UserMatchItem } from '../lib/tournamentApi';
+import type { FriendlyLeaguePlayer } from '../types/database';
 import { AuthView } from './AuthView';
 import { Avatar } from './ui/Avatar';
 
 interface ProfileViewProps {
   myMatches: UserMatchItem[];
   globalStats?: GlobalPlayerStats | null;
+  friendlyPlayer?: FriendlyLeaguePlayer | null;
   onOpenAdmin?: () => void;
   onOpenPublicProfile?: () => void;
+  onOpenFriendlyLeague?: () => void;
   onOpenGuide?: () => void;
 }
 
 export function ProfileView({
   myMatches,
   globalStats,
+  friendlyPlayer,
   onOpenAdmin,
   onOpenPublicProfile,
+  onOpenFriendlyLeague,
   onOpenGuide,
 }: ProfileViewProps) {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -190,6 +201,66 @@ export function ProfileView({
               </div>
             </div>
             <ChevronRight className="w-5 h-5 text-[#FFE600] shrink-0" />
+          </button>
+        )}
+      </div>
+
+      {/* Carte Ligue Amicale : Division & Points Elo */}
+      <div className="hud-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FFE600]/15 border border-[#FFE600]/35 text-[#FFE600] flex items-center justify-center shrink-0">
+              <Swords className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-white">{t.friendlyLeague.profileCardTitle}</div>
+              {friendlyPlayer ? (
+                <div className="text-xs text-[#B8C4E0] truncate">
+                  {formatFriendlyCity(friendlyPlayer.city, lang)} ·{' '}
+                  {formatFriendlyUniversity(friendlyPlayer.university, lang)}
+                </div>
+              ) : (
+                <div className="text-xs text-[#94A3B8]">{t.friendlyLeague.profileNotJoined}</div>
+              )}
+            </div>
+          </div>
+
+          {friendlyPlayer && (
+            <div className="text-right shrink-0">
+              <span
+                className={`inline-block px-2.5 py-0.5 rounded-lg border text-xs font-bold ${getDivisionBadgeStyle(
+                  getFriendlyDivision(friendlyPlayer.elo_rating)
+                )}`}
+              >
+                {interpolate(t.friendlyLeague.divisionLabel, {
+                  div: getFriendlyDivision(friendlyPlayer.elo_rating),
+                })}
+              </span>
+              <div className="font-mono-num text-sm font-bold text-[#FFE600] mt-1">
+                {interpolate(t.friendlyLeague.eloPts, { pts: friendlyPlayer.elo_rating })} ·{' '}
+                <span className="text-xs text-[#CBD5E1] font-normal">
+                  {friendlyPlayer.wins}
+                  {t.common.winsShort}/{friendlyPlayer.draws}
+                  {t.common.drawsShort}/{friendlyPlayer.losses}
+                  {t.common.lossesShort}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {onOpenFriendlyLeague && (
+          <button
+            type="button"
+            onClick={onOpenFriendlyLeague}
+            className="w-full min-h-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-xs font-bold text-[#FFE600] flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <span>
+              {friendlyPlayer
+                ? t.friendlyLeague.profileViewLeague
+                : t.friendlyLeague.profileJoinCta}
+            </span>
+            <ChevronRight className="w-4 h-4" />
           </button>
         )}
       </div>

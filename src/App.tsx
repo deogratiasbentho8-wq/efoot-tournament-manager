@@ -6,12 +6,14 @@ import {
   Newspaper,
   Plus,
   Shield,
+  Swords,
   Trophy,
   User as UserIcon,
   Users,
 } from 'lucide-react';
 import { AdminSpaceView } from './components/AdminSpaceView';
 import { CreateTournamentModal } from './components/CreateTournamentModal';
+import { FriendlyLeagueView } from './components/FriendlyLeagueView';
 import { HomeView } from './components/HomeView';
 import { MatchScoreModal } from './components/MatchScoreModal';
 import { MyMatchesView } from './components/MyMatchesView';
@@ -29,6 +31,7 @@ import { SpaceArenaCanvas } from './components/ui/SpaceArenaCanvas';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, translateErrorMessage, useTranslation } from './contexts/LanguageContext';
 import { isSuperAdminEmail } from './lib/admin';
+import { fetchFriendlyLeagueBundle, type FriendlyLeagueBundle } from './lib/friendlyLeagueApi';
 import { computeGlobalLeaderboard } from './lib/leaderboard';
 import { fetchEfootballNews } from './lib/newsApi';
 import { isSupabaseConfigured } from './lib/supabase';
@@ -47,6 +50,7 @@ type NavTab =
   | 'home'
   | 'tournaments'
   | 'seasons'
+  | 'friendly_league'
   | 'news'
   | 'players'
   | 'my_matches'
@@ -128,6 +132,7 @@ function MainApp() {
   const [myMatches, setMyMatches] = useState<UserMatchItem[]>([]);
   const [loadingMyMatches, setLoadingMyMatches] = useState(false);
   const [selectedMyMatch, setSelectedMyMatch] = useState<UserMatchItem | null>(null);
+  const [friendlyBundle, setFriendlyBundle] = useState<FriendlyLeagueBundle | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -204,11 +209,22 @@ function MainApp() {
     }
   }, [user]);
 
+  const loadFriendlyLeague = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const data = await fetchFriendlyLeagueBundle();
+      setFriendlyBundle(data);
+    } catch {
+      // non bloquant
+    }
+  }, []);
+
   useEffect(() => {
     loadTournaments();
     loadLeaderboard();
     loadNews();
-  }, [loadTournaments, loadLeaderboard, loadNews]);
+    loadFriendlyLeague();
+  }, [loadTournaments, loadLeaderboard, loadNews, loadFriendlyLeague]);
 
   useEffect(() => {
     loadMyMatches();
@@ -236,8 +252,59 @@ function MainApp() {
 
   const selectedPublicProfileStats = useMemo(() => {
     if (!selectedPublicProfileUserId) return null;
-    return globalPlayersStats.find((s) => s.profile.id === selectedPublicProfileUserId) ?? null;
-  }, [globalPlayersStats, selectedPublicProfileUserId]);
+    const found =
+      globalPlayersStats.find((s) => s.profile.id === selectedPublicProfileUserId) ?? null;
+    if (found) return found;
+    const fallbackProfile = friendlyBundle?.profiles.find(
+      (p) => p.id === selectedPublicProfileUserId
+    );
+    if (!fallbackProfile) return null;
+    return {
+      profile: fallbackProfile,
+      rank: globalPlayersStats.length + 1,
+      points: 0,
+      titles: 0,
+      runnerUps: 0,
+      thirds: 0,
+      tournamentsPlayed: 0,
+      matchesPlayed: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      winRate: 0,
+      goalsFor: 0,
+      goalsAgainst: 0,
+      goalDiff: 0,
+      recentForm: [],
+      referralsCount: 0,
+      history: [],
+      matchHistory: [],
+    };
+  }, [globalPlayersStats, selectedPublicProfileUserId, friendlyBundle]);
+
+  const myFriendlyPlayer = useMemo(() => {
+    if (!user || !friendlyBundle) return null;
+    return friendlyBundle.players.find((p) => p.user_id === user.id) ?? null;
+  }, [friendlyBundle, user]);
+
+  const selectedPublicProfileFriendlyPlayer = useMemo(() => {
+    if (!selectedPublicProfileUserId || !friendlyBundle) return null;
+    return friendlyBundle.players.find((p) => p.user_id === selectedPublicProfileUserId) ?? null;
+  }, [friendlyBundle, selectedPublicProfileUserId]);
+
+  const friendlyPendingCount = useMemo(() => {
+    if (!user || !friendlyBundle) return 0;
+    return friendlyBundle.matches.filter((m) => {
+      if (m.status === 'pending_acceptance' && m.challenged_id === user.id) return true;
+      if (m.status === 'accepted' && (m.challenger_id === user.id || m.challenged_id === user.id))
+        return true;
+      if (m.status === 'pending_confirmation') {
+        if (m.challenger_id === user.id && !m.p1_submitted_at) return true;
+        if (m.challenged_id === user.id && !m.p2_submitted_at) return true;
+      }
+      return false;
+    }).length;
+  }, [friendlyBundle, user]);
 
   const handleOpenCreate = () => {
     if (!user) {
@@ -314,7 +381,7 @@ function MainApp() {
           </button>
 
           {/* Navigation desktop */}
-          <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-xs xl:text-sm font-medium">
+          <nav className="hidden lg:flex items-center gap-2.5 xl:gap-4 text-xs xl:text-sm font-medium">
             <button
               type="button"
               onClick={() => handleTabChange('home')}
@@ -347,6 +414,18 @@ function MainApp() {
               }`}
             >
               {t.nav.seasons}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange('friendly_league')}
+              className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
+                activeNav === 'friendly_league' && !selectedPublicProfileStats
+                  ? 'text-[#FFE600] font-semibold'
+                  : 'text-[#B8C4E0] hover:text-white'
+              }`}
+            >
+              {t.nav.friendlyLeague}
+              {friendlyPendingCount > 0 ? ` (${friendlyPendingCount})` : ''}
             </button>
             <button
               type="button"
@@ -459,6 +538,7 @@ function MainApp() {
         {selectedPublicProfileStats ? (
           <PublicProfileView
             stats={selectedPublicProfileStats}
+            friendlyPlayer={selectedPublicProfileFriendlyPlayer}
             onBack={() => setSelectedPublicProfileUserId(null)}
             onOpenTournament={(id) => {
               setSelectedPublicProfileUserId(null);
@@ -550,6 +630,17 @@ function MainApp() {
               />
             )}
 
+            {activeNav === 'friendly_league' && (
+              <FriendlyLeagueView
+                onRequireAuth={() => handleTabChange('profile')}
+                onSelectPublicProfile={(uid) => {
+                  loadLeaderboard();
+                  setSelectedPublicProfileUserId(uid);
+                }}
+                onDataChanged={loadFriendlyLeague}
+              />
+            )}
+
             {activeNav === 'news' && (
               <NewsView
                 items={newsItems}
@@ -596,12 +687,14 @@ function MainApp() {
               <ProfileView
                 myMatches={myMatches}
                 globalStats={myGlobalStats}
+                friendlyPlayer={myFriendlyPlayer}
                 onOpenAdmin={isSuperAdmin ? () => handleTabChange('admin') : undefined}
                 onOpenPublicProfile={
                   user && myGlobalStats
                     ? () => setSelectedPublicProfileUserId(user.id)
                     : undefined
                 }
+                onOpenFriendlyLeague={() => handleTabChange('friendly_league')}
                 onOpenGuide={() => setGuideModalOpen(true)}
               />
             )}
@@ -654,6 +747,29 @@ function MainApp() {
           )}
           <Award className="w-[18px] h-[18px]" />
           <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.seasons}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange('friendly_league')}
+          className={`flex-1 min-w-[58px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+            activeNav === 'friendly_league' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+          }`}
+        >
+          {activeNav === 'friendly_league' && (
+            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+          )}
+          <div className="relative">
+            <Swords className="w-[18px] h-[18px]" />
+            {friendlyPendingCount > 0 && (
+              <span className="absolute -top-1 -right-2 min-w-[15px] h-3.5 px-1 rounded-full bg-[#FFE600] text-[#050B24] font-mono-num text-[9px] font-bold flex items-center justify-center">
+                {friendlyPendingCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-medium whitespace-nowrap">
+            {t.nav.friendlyLeagueMobile}
+          </span>
         </button>
 
         <button

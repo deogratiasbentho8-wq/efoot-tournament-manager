@@ -13,11 +13,13 @@ import { interpolate, translateErrorMessage, useTranslation } from '../contexts/
 import { isSuperAdminEmail } from '../lib/admin';
 import { formatCalendarDate } from '../lib/formatters';
 import {
+  cleanNewsText,
   createManualNews,
   sanitizeExternalHttpUrl,
   toggleNewsVisibility,
   triggerServerNewsSync,
 } from '../lib/newsApi';
+import efootFuturisticArena from '../assets/images/efoot_futuristic_arena_1796589922023.jpg';
 import type { EfootballNewsItem, NewsCategory } from '../types/database';
 
 interface NewsViewProps {
@@ -46,6 +48,7 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
   const [summaryEn, setSummaryEn] = useState('');
   const [manualCategory, setManualCategory] = useState<NewsCategory>('update');
   const [sourceUrl, setSourceUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [savingManual, setSavingManual] = useState(false);
 
   const visibleItems = useMemo(() => {
@@ -107,12 +110,14 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
         summary_en: summaryEn || summaryFr,
         category: manualCategory,
         source_url: sourceUrl,
+        image_url: imageUrl,
       });
       setTitleFr('');
       setTitleEn('');
       setSummaryFr('');
       setSummaryEn('');
       setSourceUrl('');
+      setImageUrl('');
       setShowManualForm(false);
       await onRefreshNews();
     } catch (err) {
@@ -288,6 +293,18 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
                 className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
+                {t.news.imageUrlLabel}
+              </label>
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
           </div>
 
           <button
@@ -320,11 +337,11 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
         </div>
       </div>
 
-      {/* Liste des actualités (sans aucune image Steam) */}
+      {/* Liste des actualités avec photo */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-44 rounded-2xl hud-card animate-pulse" />
+            <div key={i} className="h-72 rounded-2xl hud-card animate-pulse" />
           ))}
         </div>
       ) : visibleItems.length === 0 ? (
@@ -336,53 +353,72 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {visibleItems.map((item) => {
-            const title = lang === 'en' ? item.title_en : item.title_fr;
-            const summary = lang === 'en' ? item.summary_en : item.summary_fr;
+            const title = cleanNewsText(lang === 'en' ? item.title_en : item.title_fr);
+            const summary = cleanNewsText(lang === 'en' ? item.summary_en : item.summary_fr);
             const safeUrl = sanitizeExternalHttpUrl(item.source_url);
+            const photoSrc = sanitizeExternalHttpUrl(item.image_url) || efootFuturisticArena;
             const catLabel = t.news.categories[item.category];
 
             return (
               <article
                 key={item.id}
-                className={`hud-card rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors ${
+                className={`hud-card rounded-2xl overflow-hidden flex flex-col justify-between transition-colors ${
                   item.is_hidden ? 'opacity-60 border-[#EF4444]/35' : 'hover:border-[#FFE600]/35'
                 }`}
               >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2.5 py-1 rounded-md border text-[11px] font-bold uppercase tracking-wider ${categoryColorClass(
-                          item.category
-                        )}`}
-                      >
-                        {catLabel}
-                      </span>
-                      {item.is_manual && (
-                        <span className="px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-semibold text-[#E2E8F0]">
-                          {t.news.manualBadge}
-                        </span>
-                      )}
-                      {item.is_hidden && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#EF4444]/20 text-[11px] font-semibold text-[#FCA5A5]">
-                          {t.news.hiddenBadge}
-                        </span>
-                      )}
-                    </div>
-
-                    <time className="text-xs text-[#94A3B8] font-mono-num">
-                      {formatCalendarDate(item.published_at, lang)}
-                    </time>
+                <div>
+                  <div className="relative aspect-[16/9] w-full bg-[#050B24] overflow-hidden">
+                    <img
+                      src={photoSrc}
+                      alt={title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.dataset.fallbackApplied) return;
+                        e.currentTarget.dataset.fallbackApplied = '1';
+                        e.currentTarget.src = efootFuturisticArena;
+                      }}
+                      className="w-full h-full object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#070D26] via-transparent to-transparent" />
                   </div>
 
-                  <h2 className="font-display text-base sm:text-lg font-bold text-white leading-snug">
-                    {title}
-                  </h2>
+                  <div className="p-5 pb-3 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2.5 py-1 rounded-md border text-[11px] font-bold uppercase tracking-wider ${categoryColorClass(
+                            item.category
+                          )}`}
+                        >
+                          {catLabel}
+                        </span>
+                        {item.is_manual && (
+                          <span className="px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-semibold text-[#E2E8F0]">
+                            {t.news.manualBadge}
+                          </span>
+                        )}
+                        {item.is_hidden && (
+                          <span className="px-2 py-0.5 rounded-md bg-[#EF4444]/20 text-[11px] font-semibold text-[#FCA5A5]">
+                            {t.news.hiddenBadge}
+                          </span>
+                        )}
+                      </div>
 
-                  <p className="text-sm text-[#CBD5E1] leading-relaxed">{summary}</p>
+                      <time className="text-xs text-[#94A3B8] font-mono-num">
+                        {formatCalendarDate(item.published_at, lang)}
+                      </time>
+                    </div>
+
+                    <h2 className="font-display text-base sm:text-lg font-bold text-white leading-snug">
+                      {title}
+                    </h2>
+
+                    <p className="text-sm text-[#CBD5E1] leading-relaxed">{summary}</p>
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-white/[0.07] flex items-center justify-between gap-3">
+                <div className="px-5 pb-5 pt-3 border-t border-white/[0.07] flex items-center justify-between gap-3">
                   {safeUrl ? (
                     <a
                       href={safeUrl}

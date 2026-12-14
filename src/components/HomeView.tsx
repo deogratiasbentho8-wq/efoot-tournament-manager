@@ -16,7 +16,8 @@ import {
   formatTournamentType,
 } from '../lib/formatters';
 import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
-import { sanitizeExternalHttpUrl } from '../lib/newsApi';
+import { cleanNewsText, sanitizeExternalHttpUrl } from '../lib/newsApi';
+import efootFuturisticArena from '../assets/images/efoot_futuristic_arena_1796589922023.jpg';
 import type { EfootballNewsItem, Tournament } from '../types/database';
 import { Avatar } from './ui/Avatar';
 
@@ -376,36 +377,55 @@ export function HomeView({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {top3News.map((item) => {
-              const title = lang === 'en' ? item.title_en : item.title_fr;
-              const summary = lang === 'en' ? item.summary_en : item.summary_fr;
+              const title = cleanNewsText(lang === 'en' ? item.title_en : item.title_fr);
+              const summary = cleanNewsText(lang === 'en' ? item.summary_en : item.summary_fr);
               const safeUrl = sanitizeExternalHttpUrl(item.source_url);
+              const photoSrc = sanitizeExternalHttpUrl(item.image_url) || efootFuturisticArena;
               const catLabel = t.news.categories[item.category];
 
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl bg-[#070D26]/75 border border-white/[0.1] hover:border-[#FFE600]/45 p-5 flex flex-col justify-between gap-4 transition-colors"
+                  className="rounded-2xl bg-[#070D26]/75 border border-white/[0.1] hover:border-[#FFE600]/45 overflow-hidden flex flex-col justify-between transition-colors"
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#FFE600] uppercase tracking-wider">
-                        {catLabel}
-                      </span>
-                      <time className="text-[#94A3B8] font-mono-num">
-                        {formatCalendarDate(item.published_at, lang)}
-                      </time>
+                  <div>
+                    <div className="relative aspect-[16/9] w-full bg-[#050B24] overflow-hidden">
+                      <img
+                        src={photoSrc}
+                        alt={title}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (e.currentTarget.dataset.fallbackApplied) return;
+                          e.currentTarget.dataset.fallbackApplied = '1';
+                          e.currentTarget.src = efootFuturisticArena;
+                        }}
+                        className="w-full h-full object-cover object-center"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#070D26] via-transparent to-transparent" />
                     </div>
 
-                    <h3 className="font-display text-sm sm:text-base font-bold text-white leading-snug line-clamp-2">
-                      {title}
-                    </h3>
+                    <div className="p-5 pb-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#FFE600] uppercase tracking-wider">
+                          {catLabel}
+                        </span>
+                        <time className="text-[#94A3B8] font-mono-num">
+                          {formatCalendarDate(item.published_at, lang)}
+                        </time>
+                      </div>
 
-                    <p className="text-xs sm:text-sm text-[#CBD5E1] line-clamp-3 leading-relaxed">
-                      {summary}
-                    </p>
+                      <h3 className="font-display text-sm sm:text-base font-bold text-white leading-snug line-clamp-2">
+                        {title}
+                      </h3>
+
+                      <p className="text-xs sm:text-sm text-[#CBD5E1] line-clamp-3 leading-relaxed">
+                        {summary}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                  <div className="px-5 pb-5 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
                     {safeUrl ? (
                       <a
                         href={safeUrl}

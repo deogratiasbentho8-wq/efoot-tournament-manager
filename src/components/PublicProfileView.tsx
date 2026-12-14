@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Medal,
   ShieldAlert,
+  Swords,
   Trophy,
 } from 'lucide-react';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
@@ -16,13 +17,20 @@ import {
   formatTournamentType,
 } from '../lib/formatters';
 import { getCountryLabel } from '../lib/countries';
+import {
+  formatFriendlyCity,
+  formatFriendlyUniversity,
+  getDivisionBadgeStyle,
+  getFriendlyDivision,
+} from '../lib/friendlyLeagueData';
 import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
-import type { FormResult } from '../types/database';
+import type { FormResult, FriendlyLeaguePlayer } from '../types/database';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
 
 interface PublicProfileViewProps {
   stats: GlobalPlayerStats;
+  friendlyPlayer?: FriendlyLeaguePlayer | null;
   onBack: () => void;
   onOpenTournament: (tournamentId: string) => void;
   onOpenSeason?: (seasonNumber?: number) => void;
@@ -37,6 +45,7 @@ const OUTCOME_BADGE: Record<FormResult, string> = {
 
 export function PublicProfileView({
   stats,
+  friendlyPlayer,
   onBack,
   onOpenTournament,
   onOpenSeason,
@@ -175,6 +184,46 @@ export function PublicProfileView({
             <FormPills form={stats.recentForm} />
           </div>
         </div>
+
+        {friendlyPlayer && (
+          <div className="rounded-2xl bg-[#050B24]/75 border border-[#FFE600]/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#FFE600]/15 border border-[#FFE600]/35 text-[#FFE600] flex items-center justify-center shrink-0">
+                <Swords className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white">
+                  {t.friendlyLeague.profileCardTitle}
+                </div>
+                <div className="text-xs text-[#94A3B8] truncate">
+                  {formatFriendlyCity(friendlyPlayer.city, lang)} ·{' '}
+                  {formatFriendlyUniversity(friendlyPlayer.university, lang)}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <span
+                className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${getDivisionBadgeStyle(
+                  getFriendlyDivision(friendlyPlayer.elo_rating)
+                )}`}
+              >
+                {interpolate(t.friendlyLeague.divisionLabel, {
+                  div: getFriendlyDivision(friendlyPlayer.elo_rating),
+                })}
+              </span>
+              <span className="font-mono-num text-sm font-bold text-[#FFE600]">
+                {interpolate(t.friendlyLeague.eloPts, { pts: friendlyPlayer.elo_rating })}
+              </span>
+              <span className="font-mono-num text-xs text-[#CBD5E1]">
+                ({friendlyPlayer.wins}
+                {t.common.winsShort} {friendlyPlayer.draws}
+                {t.common.drawsShort} {friendlyPlayer.losses}
+                {t.common.lossesShort})
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       <section className="space-y-3">

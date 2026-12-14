@@ -148,6 +148,7 @@ export interface EfootballNewsItem {
   summary_en: string;
   category: NewsCategory;
   source_url: string | null;
+  image_url?: string | null;
   published_at: string;
   is_hidden: boolean;
   is_manual: boolean;
@@ -215,4 +216,62 @@ export interface SeasonMatch {
   created_at?: string;
   updated_at?: string;
 }
+
+export type FriendlyLeagueMatchStatus =
+  | 'pending_acceptance'
+  | 'declined'
+  | 'cancelled'
+  | 'accepted'
+  | 'pending_confirmation'
+  | 'disputed'
+  | 'finished';
+
+export interface FriendlyLeaguePlayer {
+  user_id: string;
+  city: string;
+  university: string;
+  elo_rating: number;
+  matches_played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FriendlyLeagueMatch {
+  id: string;
+  challenger_id: string;
+  challenged_id: string;
+  status: FriendlyLeagueMatchStatus;
+  score1: number | null;
+  score2: number | null;
+  p1_score1?: number | null;
+  p1_score2?: number | null;
+  p1_proof_url?: string | null;
+  p1_submitted_at?: string | null;
+  p2_score1?: number | null;
+  p2_score2?: number | null;
+  p2_proof_url?: string | null;
+  p2_submitted_at?: string | null;
+  submitted_by?: string | null;
+  confirmed_by?: string | null;
+  disputed_by?: string | null;
+  dispute_reason?: string | null;
+  admin_resolution_note?: string | null;
+  admin_decided_at?: string | null;
+  p1_elo_before?: number | null;
+  p1_elo_after?: number | null;
+  p1_elo_delta?: number | null;
+  p2_elo_before?: number | null;
+  p2_elo_after?: number | null;
+  p2_elo_delta?: number | null;
+  elo_applied: boolean;
+  match_day?: string;
+  accepted_at?: string | null;
+  finished_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
 

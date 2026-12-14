@@ -21,6 +21,24 @@ export function sanitizeExternalHttpUrl(raw?: string | null): string | null {
   }
 }
 
+export function cleanNewsText(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\{STEAM_CLAN_IMAGE\}[^\s\]"']*/gi, ' ')
+    .replace(/\[img[^\]]*\][\s\S]*?\[\/img\]/gi, ' ')
+    .replace(/\[url=([^\]]*)\]([\s\S]*?)\[\/url\]/gi, '$2')
+    .replace(/\\?\[\/?p(?:\s+[^\]]*|=[^\]]*)?\\?\]/gi, ' ')
+    .replace(
+      /\\?\[\/?(?:b|i|u|s|strike|h1|h2|h3|h4|h5|h6|list|\*|olist|quote|code|spoiler|table|tr|td|th|url|noparse|img|center|left|right|color|size|font|hr|br)(?:[\s=][^\]]*)?\\?\]/gi,
+      ' '
+    )
+    .replace(/<\/?(?:p|br|div|span|strong|em|b|i|ul|ol|li|a|img|h[1-6])(?:\s+[^>]*)?>/gi, ' ')
+    .replace(/&lt;\/?(?:p|br|div|span|strong|em|b|i|a|img)(?:\s+[^&]*)?&gt;/gi, ' ')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export async function fetchEfootballNews(limit = 40): Promise<EfootballNewsItem[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -97,21 +115,24 @@ export async function createManualNews(input: {
   summary_en: string;
   category: NewsCategory;
   source_url?: string;
+  image_url?: string;
 }): Promise<EfootballNewsItem> {
   const client = requireSupabase();
   const safeUrl = sanitizeExternalHttpUrl(input.source_url);
+  const safeImageUrl = sanitizeExternalHttpUrl(input.image_url);
   const gid = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   const { data, error } = await client
     .from('efootball_news')
     .insert({
       gid,
-      title_fr: input.title_fr.trim(),
-      title_en: input.title_en.trim() || input.title_fr.trim(),
-      summary_fr: input.summary_fr.trim(),
-      summary_en: input.summary_en.trim() || input.summary_fr.trim(),
+      title_fr: cleanNewsText(input.title_fr),
+      title_en: cleanNewsText(input.title_en || input.title_fr),
+      summary_fr: cleanNewsText(input.summary_fr),
+      summary_en: cleanNewsText(input.summary_en || input.summary_fr),
       category: input.category,
       source_url: safeUrl,
+      image_url: safeImageUrl,
       published_at: new Date().toISOString(),
       is_hidden: false,
       is_manual: true,

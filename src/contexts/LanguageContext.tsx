@@ -67,6 +67,21 @@ export function translateErrorMessage(
   if (raw.includes('catégorie') && raw.includes('super administrateur')) {
     return t.errors.superAdminOnlyCategory;
   }
+  if (raw.includes('vous défier vous-même')) {
+    return t.errors.friendlySelfChallenge;
+  }
+  if (raw.includes('maximum 3 matchs classés par jour') || raw.includes('3 matchs classés déjà validés')) {
+    return t.errors.friendlyDailyLimit;
+  }
+  if (raw.includes('Après votre premier match classé')) {
+    return t.errors.friendlyLocationLocked;
+  }
+  if (raw.includes('Un défi est déjà en attente')) {
+    return t.errors.friendlyPendingExists;
+  }
+  if (raw.includes('Configurez d\'abord votre ville')) {
+    return t.errors.friendlySetupRequired;
+  }
   if (raw.includes('Seul le super administrateur peut')) {
     return t.errors.superAdminOnlyOfficial;
   }
