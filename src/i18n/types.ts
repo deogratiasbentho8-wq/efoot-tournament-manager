@@ -205,6 +205,8 @@ export interface TranslationDictionary {
     friendlyLocationLocked: string;
     friendlyPendingExists: string;
     friendlySetupRequired: string;
+    chatContactBlocked: string;
+    chatAccessDenied: string;
   };
   setup: {
     title: string;
@@ -250,9 +252,6 @@ export interface TranslationDictionary {
     whatsappSubtitle: string;
     whatsappGroupBtn: string;
     whatsappAdminBtn: string;
-    whatsappNumberLabel: string;
-    whatsappCopyBtn: string;
-    whatsappCopied: string;
     whatsappNote: string;
   };
   tournaments: {
@@ -306,6 +305,7 @@ export interface TranslationDictionary {
       matches: string;
       bracket: string;
       standings: string;
+      chat: string;
     };
     generalInfo: string;
     startDatetimeLabel: string;
@@ -862,6 +862,7 @@ export interface TranslationDictionary {
     declareModalTitle: string;
     scoreLabel: string;
     proofRequiredLabel: string;
+    proofOptionalLabel: string;
     submitScoreBtn: string;
     disputeReasonLabel: string;
     disputeReasonPlaceholder: string;
@@ -889,5 +890,28 @@ export interface TranslationDictionary {
     proof2Label: string;
     dailyCapProgress: string;
     anyPlayerAllowedHint: string;
+  };
+  chat: {
+    openChatBtn: string;
+    tournamentTitle: string;
+    tournamentSubtitle: string;
+    matchTitle: string;
+    matchSubtitle: string;
+    antiContactNotice: string;
+    emptyMessages: string;
+    placeholder: string;
+    sendBtn: string;
+    sending: string;
+    signInToChat: string;
+    bannedCannotChat: string;
+    setupMissing: string;
+    blockedPhone: string;
+    blockedLinkOrEmail: string;
+    blockedKeyword: string;
+    tooLong: string;
+    deleteMessageAria: string;
+    organizerBadge: string;
+    justNow: string;
+    refreshAria: string;
   };
 }

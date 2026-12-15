@@ -14,6 +14,7 @@ import {
   History,
   Lock,
   MapPin,
+  MessageSquare,
   Minus,
   Plus,
   Send,
@@ -54,6 +55,7 @@ import {
 } from '../lib/friendlyLeagueData';
 import { sanitizeExternalHttpUrl } from '../lib/newsApi';
 import type { FriendlyLeagueMatch, FriendlyLeaguePlayer, Profile } from '../types/database';
+import { ChatPanel } from './ChatPanel';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
 
@@ -107,6 +109,7 @@ export function FriendlyLeagueView({
   const [adminNote, setAdminNote] = useState('');
   const [modalBusy, setModalBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [chatMatch, setChatMatch] = useState<FriendlyLeagueMatch | null>(null);
 
   // Super Admin edit player location modal
   const [editingPlayer, setEditingPlayer] = useState<{
@@ -378,10 +381,6 @@ export function FriendlyLeagueView({
     if (!activeMatch || !user) return;
     if (score1Input < 0 || score2Input < 0) {
       setModalError(t.errors.negativeScores);
-      return;
-    }
-    if (!proofFile) {
-      setModalError(t.errors.screenshotRequired);
       return;
     }
     setModalBusy(true);
@@ -784,22 +783,22 @@ export function FriendlyLeagueView({
         </button>
       </div>
 
-      {/* TAB 1 : STANDINGS (National Bénin | Ville | Université) */}
+      {/* TAB 1 : STANDINGS (National | Ville | Université) */}
       {mainTab === 'rankings' && (
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#070B1E]/75 border border-white/[0.08]">
               <button
                 type="button"
-                onClick={() => setScopeTab('national_benin')}
+                onClick={() => setScopeTab('national')}
                 className={`min-h-[40px] px-3.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  scopeTab === 'national_benin'
+                  scopeTab === 'national'
                     ? 'bg-[#FFE600]/20 text-[#FFE600] border border-[#FFE600]/45'
                     : 'text-[#CBD5E1] hover:text-white'
                 }`}
               >
                 <Globe className="w-3.5 h-3.5" />
-                <span>{t.friendlyLeague.scopeTabs.nationalBenin}</span>
+                <span>{t.friendlyLeague.scopeTabs.national}</span>
               </button>
 
               <button
@@ -828,6 +827,27 @@ export function FriendlyLeagueView({
                 <span>{t.friendlyLeague.scopeTabs.university}</span>
               </button>
             </div>
+
+            {scopeTab === 'national' && (
+              <select
+                aria-label={t.players.countryLabel}
+                value={countryFilter}
+                onChange={(e) => {
+                  setCountryFilterTouched(true);
+                  setCountryFilter(e.target.value);
+                }}
+                className="min-h-[42px] px-3 rounded-xl bg-[#070B1E]/90 border border-white/15 text-sm text-white focus:outline-none focus:border-[#FFE600]"
+              >
+                <option value="ALL" className="bg-[#050B24]">
+                  {t.friendlyLeague.allCountriesOption}
+                </option>
+                {availableCountries.map((code) => (
+                  <option key={code} value={code} className="bg-[#050B24]">
+                    {getCountryLabel(code, lang)}
+                  </option>
+                ))}
+              </select>
+            )}
 
             {scopeTab === 'city' && (
               <select
@@ -868,8 +888,8 @@ export function FriendlyLeagueView({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#94A3B8]">
             <span>{t.friendlyLeague.anyPlayerAllowedHint}</span>
-            {scopeTab === 'national_benin' && (!user || !isBeninCountry(profile?.country)) && (
-              <span className="text-[#CBD5E1]">{t.friendlyLeague.nationalBeninHint}</span>
+            {scopeTab === 'national' && (
+              <span className="text-[#CBD5E1]">{t.friendlyLeague.nationalProfileHint}</span>
             )}
           </div>
 
@@ -1343,7 +1363,15 @@ export function FriendlyLeagueView({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setChatMatch(m)}
+                              className="min-h-[44px] px-3.5 rounded-xl bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/30 text-[#7DD3FC] text-xs font-semibold inline-flex items-center gap-1.5"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>{t.chat.openChatBtn}</span>
+                            </button>
                             <button
                               type="button"
                               disabled={respondingMatchId === m.id}
@@ -1410,14 +1438,24 @@ export function FriendlyLeagueView({
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={respondingMatchId === m.id}
-                            onClick={() => handleRespondChallenge(m.id, 'cancel')}
-                            className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-[#CBD5E1] text-xs font-semibold shrink-0"
-                          >
-                            {t.friendlyLeague.cancelChallengeBtn}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setChatMatch(m)}
+                              className="min-h-[44px] px-3.5 rounded-xl bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/30 text-[#7DD3FC] text-xs font-semibold inline-flex items-center gap-1.5"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>{t.chat.openChatBtn}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={respondingMatchId === m.id}
+                              onClick={() => handleRespondChallenge(m.id, 'cancel')}
+                              className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-[#CBD5E1] text-xs font-semibold shrink-0"
+                            >
+                              {t.friendlyLeague.cancelChallengeBtn}
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -1477,28 +1515,38 @@ export function FriendlyLeagueView({
                               </div>
                             </div>
 
-                            {m.status !== 'disputed' && (
-                              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                {!mySubmitted && (
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setChatMatch(m)}
+                                className="min-h-[44px] px-3.5 rounded-xl bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/30 text-[#7DD3FC] text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>{t.chat.openChatBtn}</span>
+                              </button>
+                              {m.status !== 'disputed' && (
+                                <>
+                                  {!mySubmitted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openMatchModal(m, false)}
+                                      className="min-h-[44px] px-4 rounded-xl hud-btn-primary text-[#050B24] text-xs font-bold inline-flex items-center gap-1.5"
+                                    >
+                                      <CheckCircle2 className="w-4 h-4" />
+                                      <span>{t.friendlyLeague.declareScoreBtn}</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => openMatchModal(m, false)}
-                                    className="min-h-[44px] px-4 rounded-xl hud-btn-primary text-[#050B24] text-xs font-bold inline-flex items-center gap-1.5"
+                                    onClick={() => openMatchModal(m, true)}
+                                    className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-[#DC2626]/25 text-[#FCA5A5] text-xs font-semibold inline-flex items-center gap-1.5"
                                   >
-                                    <Camera className="w-4 h-4" />
-                                    <span>{t.friendlyLeague.declareScoreBtn}</span>
+                                    <Flag className="w-3.5 h-3.5" />
+                                    <span>{t.friendlyLeague.reportDisputeBtn}</span>
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => openMatchModal(m, true)}
-                                  className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-[#DC2626]/25 text-[#FCA5A5] text-xs font-semibold inline-flex items-center gap-1.5"
-                                >
-                                  <Flag className="w-3.5 h-3.5" />
-                                  <span>{t.friendlyLeague.reportDisputeBtn}</span>
-                                </button>
-                              </div>
-                            )}
+                                </>
+                              )}
+                            </div>
                           </div>
 
                           {(mySubmitted || oppSubmitted || m.dispute_reason) && (
@@ -1942,12 +1990,11 @@ export function FriendlyLeagueView({
 
                 <div>
                   <label className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
-                    {t.friendlyLeague.proofRequiredLabel}
+                    {t.friendlyLeague.proofOptionalLabel}
                   </label>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    required
                     onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
                     className="w-full text-xs text-[#CBD5E1] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#FFE600] file:text-[#050B24]"
                   />
@@ -2055,6 +2102,37 @@ export function FriendlyLeagueView({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {chatMatch && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="hud-panel w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-bold text-white truncate">
+                {getPlayerName(chatMatch.challenger_id)} {t.common.vs}{' '}
+                {getPlayerName(chatMatch.challenged_id)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatMatch(null)}
+                aria-label={t.common.close}
+                className="min-w-[40px] min-h-[40px] rounded-xl hover:bg-white/10 flex items-center justify-center text-[#CBD5E1]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <ChatPanel
+              target={{ scope: 'friendly_match', friendlyMatchId: chatMatch.id }}
+              onRequireAuth={onRequireAuth}
+              compact
+            />
+          </div>
         </div>
       )}
     </div>

@@ -6,7 +6,7 @@ interface StarParticle {
   z: number;
   pz: number;
   speed: number;
-  tint: 'white' | 'blue' | 'yellow' | 'violet';
+  tint: 'white' | 'blue' | 'yellow' | 'violet' | 'cyan';
   isStreak: boolean;
 }
 
@@ -22,13 +22,16 @@ function createStar(width: number, height: number, initialRandomZ: boolean, isMo
   let tint: StarParticle['tint'] = 'white';
   let isStreak = false;
 
-  if (roll > 0.93) {
+  if (roll > 0.88) {
     tint = 'yellow';
     isStreak = true;
-  } else if (roll > 0.85) {
+  } else if (roll > 0.72) {
+    tint = 'cyan';
+    isStreak = Math.random() > 0.25;
+  } else if (roll > 0.56) {
     tint = 'violet';
     isStreak = Math.random() > 0.35;
-  } else if (roll > 0.65) {
+  } else if (roll > 0.36) {
     tint = 'blue';
   }
 
@@ -37,7 +40,7 @@ function createStar(width: number, height: number, initialRandomZ: boolean, isMo
     y,
     z,
     pz: z,
-    speed: (isMobile ? 1.15 : 1.35) + Math.random() * 1.15,
+    speed: (isMobile ? 1.35 : 1.6) + Math.random() * 1.35,
     tint,
     isStreak,
   };
@@ -111,32 +114,35 @@ export function SpaceArenaCanvas() {
         }
 
         const depthFactor = 1 - star.z / MAX_DEPTH;
-        const alpha = Math.min(0.95, 0.16 + depthFactor * 0.8);
-        const radius = 0.55 + depthFactor * (star.isStreak ? 1.75 : 1.45);
+        const alpha = Math.min(1, 0.28 + depthFactor * 0.72);
+        const radius = 0.75 + depthFactor * (star.isStreak ? 2.15 : 1.75);
 
         const pk = focal / Math.max(star.pz, 12);
         const px = cx + star.x * pk;
         const py = cy + star.y * pk;
 
         if (star.tint === 'yellow') {
-          ctx.strokeStyle = `rgba(255, 230, 0, ${alpha * 0.72})`;
-          ctx.fillStyle = `rgba(255, 235, 80, ${alpha})`;
+          ctx.strokeStyle = `rgba(255, 230, 0, ${alpha * 0.88})`;
+          ctx.fillStyle = `rgba(255, 240, 96, ${alpha})`;
+        } else if (star.tint === 'cyan') {
+          ctx.strokeStyle = `rgba(34, 211, 238, ${alpha * 0.85})`;
+          ctx.fillStyle = `rgba(103, 232, 249, ${alpha})`;
         } else if (star.tint === 'violet') {
-          ctx.strokeStyle = `rgba(168, 85, 247, ${alpha * 0.68})`;
-          ctx.fillStyle = `rgba(192, 132, 252, ${alpha * 0.92})`;
+          ctx.strokeStyle = `rgba(217, 70, 239, ${alpha * 0.8})`;
+          ctx.fillStyle = `rgba(232, 121, 249, ${alpha * 0.96})`;
         } else if (star.tint === 'blue') {
-          ctx.strokeStyle = `rgba(96, 165, 250, ${alpha * 0.5})`;
-          ctx.fillStyle = `rgba(147, 197, 253, ${alpha * 0.85})`;
+          ctx.strokeStyle = `rgba(96, 165, 250, ${alpha * 0.72})`;
+          ctx.fillStyle = `rgba(147, 197, 253, ${alpha * 0.92})`;
         } else {
-          ctx.strokeStyle = `rgba(226, 232, 240, ${alpha * 0.45})`;
-          ctx.fillStyle = `rgba(248, 250, 252, ${alpha * 0.85})`;
+          ctx.strokeStyle = `rgba(241, 245, 249, ${alpha * 0.62})`;
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.92})`;
         }
 
-        if (animate && (star.isStreak || depthFactor > 0.55)) {
-          const trailScale = star.isStreak ? 3.4 : 1.5;
+        if (animate && (star.isStreak || depthFactor > 0.45)) {
+          const trailScale = star.isStreak ? 4.2 : 1.85;
           const tx = sx - (sx - px) * trailScale;
           const ty = sy - (sy - py) * trailScale;
-          ctx.lineWidth = star.isStreak ? Math.max(1, radius * 0.95) : Math.max(0.7, radius * 0.65);
+          ctx.lineWidth = star.isStreak ? Math.max(1.2, radius * 1.05) : Math.max(0.85, radius * 0.75);
           ctx.beginPath();
           ctx.moveTo(tx, ty);
           ctx.lineTo(sx, sy);
@@ -205,14 +211,15 @@ export function SpaceArenaCanvas() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none bg-[#030614]"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none bg-gradient-to-br from-[#071138] via-[#0B103A] to-[#130C38]"
     >
-      {/* Grille tactique subtile en mouvement continu */}
-      <div className="arena-moving-grid absolute -inset-[64px] opacity-35" />
+      {/* Grille tactique vive en mouvement continu */}
+      <div className="arena-moving-grid absolute -inset-[64px] opacity-60" />
 
       {/* Orbes lumineux dynamiques en mouvement */}
       <div className="arena-orb arena-orb-primary" />
       <div className="arena-orb arena-orb-secondary" />
+      <div className="arena-orb arena-orb-cyan" />
       <div className="arena-orb arena-orb-gold" />
 
       <canvas ref={canvasRef} className="relative z-[1] block w-full h-full" />

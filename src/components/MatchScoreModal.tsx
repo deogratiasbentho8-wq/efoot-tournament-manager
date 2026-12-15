@@ -25,6 +25,7 @@ import {
   submitPlayerMatchScore,
 } from '../lib/tournamentApi';
 import type { Match, Player, Tournament } from '../types/database';
+import { ChatPanel } from './ChatPanel';
 import { Avatar } from './ui/Avatar';
 
 interface MatchScoreModalProps {
@@ -144,11 +145,6 @@ export function MatchScoreModal({
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!proofFile) {
-      setError(t.errors.screenshotRequired);
       return;
     }
 
@@ -468,11 +464,7 @@ export function MatchScoreModal({
                 <label className="min-h-[48px] px-4 rounded-xl bg-[#050B24]/80 border border-dashed border-white/20 hover:border-[#FFE600] text-sm text-[#CBD5E1] flex items-center justify-center gap-2 cursor-pointer transition-colors">
                   <Camera className="w-4 h-4 text-[#FFE600]" />
                   <span className="truncate">
-                    {proofFile
-                      ? proofFile.name
-                      : canPlayerDeclare && !isAdmin
-                      ? t.matchDetail.screenshotRequiredLabel
-                      : t.matchDetail.screenshotOptionalLabel}
+                    {proofFile ? proofFile.name : t.matchDetail.screenshotOptionalLabel}
                   </span>
                   <input
                     type="file"
@@ -539,6 +531,14 @@ export function MatchScoreModal({
                 <span>{t.matchDetail.editScoreAdmin}</span>
               </button>
             )}
+
+          {match.player1_id && match.player2_id && (isParticipant || isAdmin) && (
+            <ChatPanel
+              target={{ scope: 'match', matchId: match.id }}
+              organizerUserId={tournament.created_by}
+              compact
+            />
+          )}
         </div>
       </div>
     </div>

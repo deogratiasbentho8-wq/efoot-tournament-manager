@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const en: TranslationDictionary = {
   common: {
-    brandTop: 'STRIKER',
-    brandBottom: 'ARENA',
+    brandTop: 'AUREO',
+    brandBottom: 'AGON',
     back: 'Back',
     close: 'Close',
     cancel: 'Cancel',
@@ -217,6 +217,9 @@ export const en: TranslationDictionary = {
       'After your first ranked match, only the super administrator can change your city or university.',
     friendlyPendingExists: 'A challenge is already pending between you and this player.',
     friendlySetupRequired: 'Set up your Friendly League city and university first.',
+    chatContactBlocked:
+      'Message blocked: sharing phone numbers, external links, or personal contacts is strictly forbidden.',
+    chatAccessDenied: 'You do not have access to this discussion.',
   },
   setup: {
     title: 'Supabase connection required',
@@ -225,7 +228,7 @@ export const en: TranslationDictionary = {
     descriptionSuffix: 'in the Supabase SQL Editor.',
   },
   home: {
-    badge: 'STRIKER ARENA · EFOOTBALL ESPORTS',
+    badge: 'AUREO AGON · EFOOTBALL ESPORTS',
     heroLine1: 'STEP INTO THE',
     heroHighlight: 'ARENA.',
     subtitle:
@@ -254,7 +257,7 @@ export const en: TranslationDictionary = {
     seasonBannerSubtitle:
       'Compete across open, university, or inter-state formats and claim the official Hall of Fame.',
     seasonBannerCta: 'Explore Seasons',
-    aboutTitle: 'What does Striker Arena do?',
+    aboutTitle: 'What does Aureo Agon do?',
     aboutSubtitle:
       'Everything you need to organize, play, and referee fair, fast, and transparent eFootball Mobile competitions.',
     aboutCards: [
@@ -271,20 +274,17 @@ export const en: TranslationDictionary = {
         body: 'Challenge any player anytime, climb from Division 10 to Division 1, and filter rankings by nationality, city, or university.',
       },
       {
-        title: 'Fair Play & Mandatory Proof',
-        body: 'Every score requires a match screenshot. Matching scores validate instantly; disputes are resolved fairly using submitted proof.',
+        title: 'Dual-Score Validation & Proof Accepted',
+        body: 'Both players enter the match score: matching scores on both sides validate immediately (even without a screenshot). Screenshots remain accepted and helpful in disputes.',
       },
     ],
-    whatsappTitle: 'WhatsApp Community & Support',
+    whatsappTitle: 'WhatsApp Community & Direct Message',
     whatsappSubtitle:
-      'Join our official WhatsApp community to find opponents fast, track upcoming season openings, and contact the organizers directly.',
+      'Join our official WhatsApp community to find opponents fast, track upcoming seasons, or message the organizer directly.',
     whatsappGroupBtn: 'Join WhatsApp group',
-    whatsappAdminBtn: 'Message organizers',
-    whatsappNumberLabel: 'Official WhatsApp contact',
-    whatsappCopyBtn: 'Copy number',
-    whatsappCopied: 'Number copied!',
+    whatsappAdminBtn: 'Message on WhatsApp',
     whatsappNote:
-      'Fast support for tournament sign-ups, match coordination, and welcoming new players.',
+      'Direct link for tournament sign-ups, match coordination, and welcoming new players.',
   },
   tournaments: {
     title: 'eFootball Tournaments',
@@ -338,6 +338,7 @@ export const en: TranslationDictionary = {
       matches: 'Matches',
       bracket: 'Bracket',
       standings: 'Standings',
+      chat: 'Discussion',
     },
     generalInfo: 'General information',
     startDatetimeLabel: 'Start date & time',
@@ -351,7 +352,7 @@ export const en: TranslationDictionary = {
     entryAndReward: 'Entry & reward',
     rulesTitle: 'Rules',
     defaultRules:
-      '1v1 online matches on eFootball Mobile. Each player submits their score with a mandatory screenshot. Respect round deadlines (option to request +48h or flag an inactive opponent).',
+      '1v1 online matches on eFootball Mobile. Each player submits their score (screenshot optional, accepted as proof): matching scores validate immediately. Respect round deadlines.',
     noParticipants: 'No registered participants.',
     playerCard: 'Player card',
     draftMatchesNotice: 'Matches and deadlines will be generated as soon as the tournament starts.',
@@ -413,7 +414,7 @@ export const en: TranslationDictionary = {
     rewardPlaceholder: 'e.g. Champion title',
     rulesLabel: 'Rules and info (optional)',
     rulesPlaceholder:
-      'Match duration (6 min), random form, mandatory screenshot...',
+      'Match duration (6 min), random form, screenshots accepted...',
     officialToggleLabel: 'Official tournament (global leaderboard points)',
     officialToggleDesc:
       'Super admin only: awards 50 / 30 / 15 pts to podium finishers on the global leaderboard.',
@@ -481,26 +482,26 @@ export const en: TranslationDictionary = {
     confirmBan: 'Confirm ban',
     bannedSuccess: '{pseudo} has been banned.',
     waitingOpponentDeclaration:
-      'Your score and screenshot are saved. Waiting for your opponent submission (matching scores validate immediately).',
+      'Your score is saved. Waiting for your opponent submission (matching scores validate immediately even without a screenshot).',
     appealPendingNotice:
-      'Appeal under review: the administrator is reviewing screenshots for a final decision.',
+      'Appeal under review: the administrator is reviewing submitted evidence for a final decision.',
     disputedNotice:
-      'Dispute opened (mismatching or contested scores). Admin will review both screenshots.',
+      'Dispute opened (mismatching or contested scores). Admin will review declarations and screenshots.',
     appealReasonLabel: 'Appeal reason: {reason}',
     viewAppealProof: 'View additional appeal evidence',
     officialAdminDecision: 'Official administrator decision',
-    declareScorePrompt: 'Submit my score (screenshot required)',
+    declareScorePrompt: 'Submit my score (screenshot optional)',
     penaltiesRequiredNote: 'Knockout draw: enter penalty shootout score (PENS)',
     penaltiesShortNote: 'Knockout draw: penalties (PENS)',
-    screenshotRequiredLabel: 'Attach score screenshot (required)',
-    screenshotOptionalLabel: 'Attach screenshot (optional)',
+    screenshotRequiredLabel: 'Attach score screenshot (optional)',
+    screenshotOptionalLabel: 'Attach score screenshot (optional)',
     validateOfficialAdmin: 'Confirm official score (Admin)',
-    declareWithProof: 'Submit score with screenshot',
+    declareWithProof: 'Submit my score',
     declareMyScore: 'Submit my score',
     adminScoreValidated: 'Official score confirmed.',
     scoresMatchImmediate: 'Both scores match: match validated immediately!',
     disputeOpenedMsg: 'Score mismatch detected: dispute opened for administrator review.',
-    scoreSavedWaitOpponent: 'Score and screenshot saved. Waiting for your opponent.',
+    scoreSavedWaitOpponent: 'Score saved. Waiting for your opponent.',
     forfeitSectionTitle: 'Forfeit (Admin)',
     deadlineExceeded: 'Deadline passed',
     orConfirmedAbsence: 'Or confirmed no-show',
@@ -517,10 +518,10 @@ export const en: TranslationDictionary = {
     appealSentMsg: 'Appeal sent to administrator for review.',
     editScoreAdmin: 'Edit score (Admin)',
     disputedModalNotice:
-      'Dispute open. Compare both screenshots above and confirm the official score.',
+      'Dispute open. Compare submissions and screenshots above and confirm the official score.',
     defaultBanReason: 'Manipulated screenshot',
     scoreSavedWaitOpponentModal:
-      'Your score is saved. Waiting for your opponent submission with screenshot.',
+      'Your score is saved. Waiting for your opponent submission.',
     decreaseScoreAria: 'Decrease score',
     increaseScoreAria: 'Increase score',
   },
@@ -633,7 +634,7 @@ export const en: TranslationDictionary = {
   myMatches: {
     guestTitle: 'Your eFootball matches',
     guestSubtitle:
-      'Sign in to view your scheduled matches, handle deadlines, and submit scores with screenshots.',
+      'Sign in to view your scheduled matches, chat with opponents, and submit your scores.',
     signInBtn: 'Sign in',
     title: 'My matches',
     pendingCountSingular: 'pending match',
@@ -695,7 +696,7 @@ export const en: TranslationDictionary = {
     squareBtn: 'Square (1:1)',
     storyBtn: 'Story (9:16)',
     downloadPng: 'Download image (.png)',
-    canvasHeader: 'STRIKER ARENA',
+    canvasHeader: 'AUREO AGON',
     canvasSubheader: 'eFootball Mobile · {format} · Online',
     canvasStartDate: 'START DATE',
     canvasSpotsLeft: 'SPOTS LEFT',
@@ -714,8 +715,8 @@ export const en: TranslationDictionary = {
         body: 'Each round has a deadline shown on the match sheet. You can signal readiness if your opponent is unresponsive, request +48h (subject to opponent approval), or propose a cancellation.',
       },
       {
-        title: '3. Mandatory screenshot scoring',
-        body: 'Each player submits their score with a final score screenshot. If both scores match, the match is validated immediately. If they differ, a dispute opens for admin arbitration.',
+        title: '3. Dual-score validation & optional proof',
+        body: 'Each player enters the match score (screenshots are accepted and recommended as proof, though optional). If both sides match identically, the match validates immediately. If they differ, a dispute opens for admin arbitration.',
       },
       {
         title: '4. Appeals & fair play',
@@ -773,7 +774,7 @@ export const en: TranslationDictionary = {
       'Official open championship for all players: every match counts toward the overall standings.',
     publicShareBanner: 'Public Season {n} page · Ready to share on WhatsApp',
     whatsappShareText:
-      'Check out Season {n} ({category}) on Striker Arena (rankings, schedule and hall of fame): {url}',
+      'Check out Season {n} ({category}) on Aureo Agon (rankings, schedule and hall of fame): {url}',
     tabs: {
       standings: 'Standings',
       calendar: 'Schedule & Disputes',
@@ -859,7 +860,7 @@ export const en: TranslationDictionary = {
     adminAddPlayerTitle: 'Add player (Admin)',
     setupMissingNotice:
       'Seasons database tables are not created yet in Supabase. Run supabase/migration_v3.sql and supabase/migration_v6_categories_and_seasons.sql in the SQL Editor.',
-    waitingOpponentLabel: 'Score & screenshot sent · Waiting for opponent',
+    waitingOpponentLabel: 'Score sent · Waiting for opponent',
     proof1Label: 'P1 proof',
     proof2Label: 'P2 proof',
     createSeasonBtn: 'New season',
@@ -881,11 +882,11 @@ export const en: TranslationDictionary = {
     title: 'Friendly League',
     badge: '1V1 ELO LADDER · SEPARATE FROM GLOBAL RANKINGS',
     subtitle:
-      'Challenge any player 1v1, submit match scores with screenshot proof, and climb from Division 10 to Division 1.',
+      'Challenge any player 1v1, submit matching scores (screenshots accepted), and climb from Division 10 to Division 1.',
     isolatedNotice:
       'Dedicated ladder: Friendly League uses its own Elo rating and never alters global tournament standings.',
     setupMissingNotice:
-      'Friendly League tables are not created yet in Supabase. Run supabase/migration_v8_friendly_league.sql in the SQL Editor.',
+      'Friendly League tables are not created yet in Supabase. Run supabase/migration_v8_friendly_league.sql and supabase/migration_v10_chat_and_optional_proofs.sql in the SQL Editor.',
     tabs: {
       rankings: 'Standings',
       challenges: 'My challenges',
@@ -925,7 +926,7 @@ export const en: TranslationDictionary = {
     recentFormLabel: 'Recent form',
     challengeBtn: 'Challenge',
     challengeSentMsg: 'Challenge sent! Waiting for opponent response.',
-    challengeAcceptedMsg: 'Challenge accepted! Play your match and submit the score with proof.',
+    challengeAcceptedMsg: 'Challenge accepted! Play your match and submit the score.',
     challengeDeclinedMsg: 'Challenge declined.',
     challengeCancelledMsg: 'Challenge cancelled.',
     pendingBadge: 'Pending',
@@ -955,8 +956,9 @@ export const en: TranslationDictionary = {
     finishedStatusLabel: 'Validated',
     declareModalTitle: 'Submit match result',
     scoreLabel: 'Match score',
-    proofRequiredLabel: 'Mandatory screenshot proof',
-    submitScoreBtn: 'Submit with screenshot',
+    proofRequiredLabel: 'Screenshot proof (optional, accepted as evidence)',
+    proofOptionalLabel: 'Screenshot proof (optional, accepted as evidence)',
+    submitScoreBtn: 'Submit my score',
     disputeReasonLabel: 'Dispute reason',
     disputeReasonPlaceholder: 'e.g. Contested score, disconnect, invalid screenshot...',
     submitDisputeBtn: 'Send dispute',
@@ -984,5 +986,33 @@ export const en: TranslationDictionary = {
     proof2Label: 'Challenged proof',
     dailyCapProgress: '{count}/3 today',
     anyPlayerAllowedHint: 'You can challenge players from any city or university.',
+  },
+  chat: {
+    openChatBtn: 'Discussion',
+    tournamentTitle: 'Tournament discussion',
+    tournamentSubtitle: 'Chat directly on the platform with players and the organizer.',
+    matchTitle: 'Match discussion',
+    matchSubtitle: 'Coordinate match timing and room code right here.',
+    antiContactNotice:
+      'Anti-contact rule: sharing phone numbers, links, or external contacts (WhatsApp, Telegram, etc.) is forbidden.',
+    emptyMessages: 'No messages yet. Start the conversation!',
+    placeholder: 'Write your message (no phone numbers or contacts)...',
+    sendBtn: 'Send',
+    sending: 'Sending...',
+    signInToChat: 'Sign in to join the discussion.',
+    bannedCannotChat: 'Your account is suspended: you cannot send messages.',
+    setupMissing:
+      'Chat requires running supabase/migration_v10_chat_and_optional_proofs.sql in Supabase.',
+    blockedPhone:
+      'Message blocked: sharing phone numbers is forbidden (match scores like 2-1 or times like 20:30 are allowed).',
+    blockedLinkOrEmail:
+      'Message blocked: external links, email addresses, and @handles are forbidden.',
+    blockedKeyword:
+      'Message blocked: requesting or sharing external contacts (WhatsApp, Telegram, phone...) is forbidden.',
+    tooLong: 'Message cannot exceed 500 characters.',
+    deleteMessageAria: 'Delete message',
+    organizerBadge: 'Admin',
+    justNow: 'Just now',
+    refreshAria: 'Refresh discussion',
   },
 };

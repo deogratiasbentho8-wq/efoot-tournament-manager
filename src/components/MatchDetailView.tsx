@@ -40,6 +40,7 @@ import {
   submitPlayerMatchScore,
 } from '../lib/tournamentApi';
 import type { Match, Player, Profile, Tournament } from '../types/database';
+import { ChatPanel } from './ChatPanel';
 import { Avatar } from './ui/Avatar';
 
 interface MatchDetailViewProps {
@@ -214,11 +215,6 @@ export function MatchDetailView({
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!proofFile) {
-      setError(t.errors.screenshotRequired);
       return;
     }
 
@@ -939,11 +935,7 @@ export function MatchDetailView({
               <label className="min-h-[48px] px-4 rounded-xl bg-[#050B24]/75 border border-dashed border-white/20 hover:border-[#FFE600] text-sm text-[#CBD5E1] flex items-center justify-center gap-2 cursor-pointer transition-colors">
                 <Camera className="w-4 h-4 text-[#FFE600] shrink-0" />
                 <span className="truncate">
-                  {proofFile
-                    ? proofFile.name
-                    : canPlayerDeclare && !isAdmin
-                    ? t.matchDetail.screenshotRequiredLabel
-                    : t.matchDetail.screenshotOptionalLabel}
+                  {proofFile ? proofFile.name : t.matchDetail.screenshotOptionalLabel}
                 </span>
                 <input
                   type="file"
@@ -965,7 +957,7 @@ export function MatchDetailView({
                   ? t.common.saving
                   : isAdmin && (match.status === 'disputed' || adminEditMode || !callerSlot)
                   ? t.matchDetail.validateOfficialAdmin
-                  : t.matchDetail.declareWithProof}
+                  : t.matchDetail.declareMyScore}
               </span>
             </button>
           </form>
@@ -1123,6 +1115,13 @@ export function MatchDetailView({
             </button>
           )}
       </div>
+
+      {bothPlayersReady && (isParticipant || isAdmin) && (
+        <ChatPanel
+          target={{ scope: 'match', matchId: match.id }}
+          organizerUserId={tournament.created_by}
+        />
+      )}
     </div>
   );
 }

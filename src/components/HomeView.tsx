@@ -1,13 +1,18 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  Award,
   ChevronRight,
   Crown,
   ExternalLink,
+  MessageCircle,
   Newspaper,
   Plus,
+  ShieldCheck,
+  Swords,
   Trophy,
 } from 'lucide-react';
+import { COMMUNITY_CONFIG } from '../lib/communityConfig';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
   formatCalendarDate,
@@ -71,6 +76,8 @@ export function HomeView({
     [latestNews]
   );
 
+  const aboutIcons = [Trophy, Award, Swords, ShieldCheck];
+
   return (
     <div className="space-y-16 sm:space-y-24 pb-8 animate-enter">
       {/* SECTION PRINCIPALE CENTRÉE */}
@@ -103,11 +110,45 @@ export function HomeView({
           <button
             type="button"
             onClick={onOpenCreate}
-            className="w-full sm:w-auto min-h-[48px] px-7 rounded-full hud-btn-primary active:scale-[0.98] text-[#050B24] font-bold text-sm flex items-center justify-center gap-2 transition-all whitespace-nowrap"
+            className="w-full sm:w-auto min-h-[48px] px-7 rounded-full hud-btn-primary text-[#050B24] font-bold text-sm flex items-center justify-center gap-2 transition-all whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>{t.home.createTournament}</span>
           </button>
+        </div>
+      </section>
+
+      {/* PRÉSENTATION DÉTAILLÉE DE LA PLATEFORME */}
+      <section className="space-y-6">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <h2 className="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-white">
+            {t.home.aboutTitle}
+          </h2>
+          <p className="text-sm sm:text-base text-[#B8C4E0] leading-relaxed">
+            {t.home.aboutSubtitle}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {t.home.aboutCards.map((card, idx) => {
+            const Icon = aboutIcons[idx % aboutIcons.length];
+            return (
+              <div
+                key={card.title}
+                className="card-dynamic rounded-2xl bg-[#070D26]/80 border border-white/[0.1] hover:border-[#FFE600]/45 p-5 sm:p-6 flex flex-col gap-3 shadow-[0_12px_32px_-16px_rgba(2,6,23,0.9)] transition-all duration-200"
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#FFE600]/12 border border-[#FFE600]/35 text-[#FFE600] flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wide text-white">
+                  {card.title}
+                </h3>
+                <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+                  {card.body}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -171,7 +212,7 @@ export function HomeView({
                   key={tr.id}
                   type="button"
                   onClick={() => onSelectTournament(tr.id)}
-                  className="group w-full text-left rounded-2xl bg-[#070D26]/75 hover:bg-[#0B1438]/90 border border-white/[0.1] hover:border-[#FFE600]/50 p-5 sm:p-6 flex flex-col justify-between gap-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_12px_32px_-16px_rgba(2,6,23,0.9)]"
+                  className="card-dynamic group w-full text-left rounded-2xl bg-[#070D26]/75 hover:bg-[#0B1438]/90 border border-white/[0.1] hover:border-[#FFE600]/50 p-5 sm:p-6 flex flex-col justify-between gap-5 transition-all duration-200 shadow-[0_12px_32px_-16px_rgba(2,6,23,0.9)]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -304,7 +345,7 @@ export function HomeView({
                   key={player.profile.id}
                   type="button"
                   onClick={() => onSelectProfile(player.profile.id)}
-                  className={`${orderClass} ${cardStyle} group w-full text-center rounded-2xl border p-6 flex flex-col items-center gap-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFE600]/65`}
+                  className={`card-dynamic ${orderClass} ${cardStyle} group w-full text-center rounded-2xl border p-6 flex flex-col items-center gap-3.5 transition-all duration-200 hover:border-[#FFE600]/65`}
                 >
                   <div
                     className={`font-display text-xs font-bold uppercase tracking-[0.18em] flex items-center gap-1.5 ${rankColor}`}
@@ -451,6 +492,49 @@ export function HomeView({
             })}
           </div>
         )}
+      </section>
+
+      {/* COMMUNAUTÉ & CONTACTS WHATSAPP */}
+      <section className="rounded-3xl bg-gradient-to-br from-[#08222B]/85 via-[#0B163B]/90 to-[#0E1338]/90 border border-[#25D366]/35 p-6 sm:p-8 shadow-[0_16px_48px_-20px_rgba(37,211,102,0.3)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-[0.18em] text-[#4ADE80]">
+              <MessageCircle className="w-4 h-4" />
+              <span>WHATSAPP COMMUNITY</span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-wider text-white">
+              {t.home.whatsappTitle}
+            </h2>
+            <p className="text-sm text-[#CBD5E1] leading-relaxed">
+              {t.home.whatsappSubtitle}
+            </p>
+            <p className="text-xs text-[#94A3B8]">{t.home.whatsappNote}</p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
+            <a
+              href={COMMUNITY_CONFIG.whatsappCommunityUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-dynamic min-h-[48px] px-6 rounded-full bg-[#25D366] hover:bg-[#22C35E] text-[#041E10] font-bold text-sm inline-flex items-center justify-center gap-2 shadow-[0_0_24px_-4px_rgba(37,211,102,0.55)] whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{t.home.whatsappGroupBtn}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            <a
+              href={COMMUNITY_CONFIG.whatsappAdminHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-dynamic min-h-[48px] px-6 rounded-full bg-[#091538]/90 hover:bg-[#112152] border border-[#25D366]/45 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4 text-[#4ADE80]" />
+              <span>{t.home.whatsappAdminBtn}</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#4ADE80]" />
+            </a>
+          </div>
+        </div>
       </section>
     </div>
   );

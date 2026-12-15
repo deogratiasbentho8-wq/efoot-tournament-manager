@@ -14,6 +14,7 @@ import {
   Globe,
   MapPin,
   Medal,
+  MessageSquare,
   Play,
   Plus,
   Share2,
@@ -54,6 +55,7 @@ import {
   resolveSeasonPalmares,
 } from '../lib/seasonStats';
 import type { SeasonCategory, SeasonMatch, SeasonPlayer } from '../types/database';
+import { ChatPanel } from './ChatPanel';
 import { Avatar } from './ui/Avatar';
 
 interface SeasonOneViewProps {
@@ -133,6 +135,7 @@ export function SeasonOneView({
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeMode, setDisputeMode] = useState(false);
   const [matchBusy, setMatchBusy] = useState(false);
+  const [chatMatch, setChatMatch] = useState<SeasonMatch | null>(null);
 
   useEffect(() => {
     if (initialSeasonNumber !== undefined && initialSeasonNumber !== null) {
@@ -561,11 +564,6 @@ export function SeasonOneView({
       } else if (modalIsP1 || modalIsP2) {
         if (score1Input < 0 || score2Input < 0) {
           setModalError(t.errors.negativeScores);
-          setMatchBusy(false);
-          return;
-        }
-        if (!proofFile) {
-          setModalError(t.errors.screenshotRequired);
           setMatchBusy(false);
           return;
         }
@@ -1700,7 +1698,7 @@ export function SeasonOneView({
                               </div>
                             )}
 
-                            {(isSuperAdmin || (isParticipant && m.status !== 'finished')) && (
+                            {(isSuperAdmin || isParticipant) && (
                               <div className="flex flex-wrap items-center gap-2 pt-1">
                                 {(isSuperAdmin ||
                                   (isParticipant &&
@@ -1723,8 +1721,8 @@ export function SeasonOneView({
                                       </>
                                     ) : (
                                       <>
-                                        <Camera className="w-3.5 h-3.5 text-[#FFE600]" />
-                                        <span>{t.matchDetail.declareWithProof}</span>
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-[#FFE600]" />
+                                        <span>{t.matchDetail.declareMyScore}</span>
                                       </>
                                     )}
                                   </button>
@@ -1748,6 +1746,15 @@ export function SeasonOneView({
                                       <span>{t.season.openDisputeBtn}</span>
                                     </button>
                                   )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setChatMatch(m)}
+                                  className="min-h-[40px] px-3 rounded-xl bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/30 text-xs font-semibold text-[#7DD3FC] inline-flex items-center gap-1.5"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  <span>{t.chat.openChatBtn}</span>
+                                </button>
                               </div>
                             )}
                           </div>
@@ -2209,12 +2216,11 @@ export function SeasonOneView({
                       className="flex items-center gap-2 text-xs font-medium text-[#FFE600] mb-1.5"
                     >
                       <Camera className="w-4 h-4 shrink-0" />
-                      <span>{t.matchDetail.screenshotRequiredLabel}</span>
+                      <span>{t.matchDetail.screenshotOptionalLabel}</span>
                     </label>
                     <input
                       id="season-proof-input"
                       type="file"
-                      required
                       accept="image/png,image/jpeg,image/webp"
                       onChange={(e) => {
                         setProofFile(e.target.files?.[0] ?? null);
@@ -2253,9 +2259,40 @@ export function SeasonOneView({
                 ? t.season.submitDisputeBtn
                 : modalIsAdminResolution
                 ? t.season.resolveDisputeBtn
-                : t.matchDetail.declareWithProof}
+                : t.matchDetail.declareMyScore}
             </button>
           </form>
+        </div>
+      )}
+
+      {chatMatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/80 backdrop-blur-md p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full sm:max-w-lg bg-[#091540] rounded-t-3xl sm:rounded-2xl border border-white/12 p-4 sm:p-5 space-y-3 animate-enter max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-bold text-white truncate">
+                {playersMap.get(chatMatch.player1_id)?.pseudo} {t.common.vs}{' '}
+                {playersMap.get(chatMatch.player2_id)?.pseudo}
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatMatch(null)}
+                aria-label={t.common.close}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#B8C4E0] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <ChatPanel
+              target={{ scope: 'season_match', seasonMatchId: chatMatch.id }}
+              onRequireAuth={onRequireAuth}
+              compact
+            />
+          </div>
         </div>
       )}
     </div>

@@ -85,6 +85,12 @@ export function translateErrorMessage(
   if (raw.includes('Seul le super administrateur peut')) {
     return t.errors.superAdminOnlyOfficial;
   }
+  if (raw.includes('Envoi bloqué') || raw.includes('numéro de téléphone')) {
+    return t.errors.chatContactBlocked;
+  }
+  if (raw.includes('espace de discussion')) {
+    return t.errors.chatAccessDenied;
+  }
   if (raw.includes('row-level security') || raw.includes('42501')) {
     return t.errors.updateProfileFailed;
   }

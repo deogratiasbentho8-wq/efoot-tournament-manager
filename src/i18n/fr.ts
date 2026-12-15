@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const fr: TranslationDictionary = {
   common: {
-    brandTop: 'STRIKER',
-    brandBottom: 'ARENA',
+    brandTop: 'AUREO',
+    brandBottom: 'AGON',
     back: 'Retour',
     close: 'Fermer',
     cancel: 'Annuler',
@@ -220,6 +220,9 @@ export const fr: TranslationDictionary = {
     friendlyPendingExists: 'Un défi est déjà en attente entre vous et ce joueur.',
     friendlySetupRequired:
       'Configurez d’abord votre ville et votre université en Ligue Amicale.',
+    chatContactBlocked:
+      'Envoi bloqué : il est strictement interdit de partager un numéro de téléphone, un lien ou un contact externe.',
+    chatAccessDenied: 'Vous n’avez pas accès à cet espace de discussion.',
   },
   setup: {
     title: 'Connexion Supabase requise',
@@ -228,7 +231,7 @@ export const fr: TranslationDictionary = {
     descriptionSuffix: 'dans l’éditeur SQL Supabase.',
   },
   home: {
-    badge: 'STRIKER ARENA · ARÈNE EFOOTBALL',
+    badge: 'AUREO AGON · ARÈNE EFOOTBALL',
     heroLine1: 'ENTRE DANS',
     heroHighlight: "L'ARÈNE.",
     subtitle:
@@ -257,7 +260,7 @@ export const fr: TranslationDictionary = {
     seasonBannerSubtitle:
       'Affronte les meilleurs joueurs en format ouvert, universitaire ou inter-États et vise le palmarès officiel.',
     seasonBannerCta: 'Accéder aux Saisons',
-    aboutTitle: 'Que fait Striker Arena ?',
+    aboutTitle: 'Que fait Aureo Agon ?',
     aboutSubtitle:
       'Tout ce qu’il faut pour organiser, jouer et arbitrer des compétitions eFootball Mobile sérieuses, rapides et transparentes.',
     aboutCards: [
@@ -274,20 +277,17 @@ export const fr: TranslationDictionary = {
         body: 'Défie librement n’importe quel joueur, progresse de la Division 10 à la Division 1 et consulte les classements par nationalité, ville ou université.',
       },
       {
-        title: 'Fair-play & Captures obligatoires',
-        body: 'Chaque score déclaré est accompagné d’une capture d’écran. Deux scores identiques valident immédiatement ; en cas de désaccord, l’arbitrage tranche sur preuve.',
+        title: 'Double validation & Preuves acceptées',
+        body: 'Les deux joueurs inscrivent le score : s’ils sont identiques des deux côtés, le match est validé immédiatement (même sans capture). Les captures d’écran restent acceptées et utiles en cas de litige.',
       },
     ],
-    whatsappTitle: 'Communauté & Contacts WhatsApp',
+    whatsappTitle: 'Communauté & Messagerie WhatsApp',
     whatsappSubtitle:
-      'Rejoins notre communauté WhatsApp pour trouver des adversaires, suivre les ouvertures de saisons et poser tes questions directement à l’organisation.',
+      'Rejoins notre communauté WhatsApp pour trouver des adversaires, suivre les ouvertures de saisons ou écrire directement à l’organisation.',
     whatsappGroupBtn: 'Rejoindre le groupe WhatsApp',
-    whatsappAdminBtn: 'Contacter l’organisation',
-    whatsappNumberLabel: 'Contact WhatsApp officiel',
-    whatsappCopyBtn: 'Copier le numéro',
-    whatsappCopied: 'Numéro copié !',
+    whatsappAdminBtn: 'M’écrire sur WhatsApp',
     whatsappNote:
-      'Support rapide pour les inscriptions, la coordination des matchs et l’intégration des nouveaux joueurs.',
+      'Lien direct sécurisé pour les inscriptions, la coordination des matchs et l’aide aux joueurs.',
   },
   tournaments: {
     title: 'Tournois eFootball',
@@ -341,6 +341,7 @@ export const fr: TranslationDictionary = {
       matches: 'Matchs',
       bracket: 'Bracket',
       standings: 'Classement',
+      chat: 'Discussion',
     },
     generalInfo: 'Informations générales',
     startDatetimeLabel: 'Date et heure de début',
@@ -354,7 +355,7 @@ export const fr: TranslationDictionary = {
     entryAndReward: 'Entrée & récompense',
     rulesTitle: 'Règlement',
     defaultRules:
-      'Matchs en ligne 1 contre 1 sur eFootball Mobile. Chaque joueur déclare son score avec capture d’écran obligatoire. Respect des dates limites par tour (possibilité de demander +48 h ou de signaler un adversaire inactif).',
+      'Matchs en ligne 1 contre 1 sur eFootball Mobile. Chaque joueur déclare son score (capture d’écran recommandée mais facultative) : deux scores identiques valident le match. Respect des dates limites par tour.',
     noParticipants: 'Aucun participant enregistré.',
     playerCard: 'Fiche joueur',
     draftMatchesNotice:
@@ -417,7 +418,7 @@ export const fr: TranslationDictionary = {
     rewardPlaceholder: 'Ex. Titre de champion',
     rulesLabel: 'Règlement et informations (optionnel)',
     rulesPlaceholder:
-      "Durée des matchs (6 min), forme aléatoire, capture d'écran obligatoire...",
+      "Durée des matchs (6 min), forme aléatoire, capture d'écran conseillée...",
     officialToggleLabel: 'Tournoi officiel (points au classement général)',
     officialToggleDesc:
       'Réservé au super admin : attribue 50 / 30 / 15 pts au podium dans le classement général.',
@@ -485,29 +486,29 @@ export const fr: TranslationDictionary = {
     confirmBan: 'Confirmer le bannissement',
     bannedSuccess: '{pseudo} a été banni.',
     waitingOpponentDeclaration:
-      'Votre score et votre capture d’écran sont enregistrés. En attente de la déclaration de votre adversaire (deux scores identiques valident immédiatement le match).',
+      'Votre score est enregistré. En attente de la déclaration de votre adversaire (deux scores identiques valident immédiatement le match, même sans capture).',
     appealPendingNotice:
-      'Recours en cours d’examen : l’administrateur réexamine les captures et va rendre sa décision définitive.',
+      'Recours en cours d’examen : l’administrateur réexamine les éléments et va rendre sa décision définitive.',
     disputedNotice:
-      'Litige ouvert (scores différents ou contestés). L’administrateur tranche en comparant les deux captures.',
+      'Litige ouvert (scores différents ou contestés). L’administrateur tranche en comparant les déclarations et captures.',
     appealReasonLabel: 'Motif du recours : {reason}',
     viewAppealProof: 'Voir la pièce complémentaire du recours',
     officialAdminDecision: 'Décision officielle de l’administrateur',
-    declareScorePrompt: 'Déclarer mon score (capture d’écran obligatoire)',
+    declareScorePrompt: 'Déclarer mon score (capture optionnelle)',
     penaltiesRequiredNote:
       'Match nul en élimination directe : saisissez les tirs au but (TAB)',
     penaltiesShortNote: 'Match nul en élimination directe : tirs au but (TAB)',
-    screenshotRequiredLabel: 'Ajouter la capture d’écran du score (obligatoire)',
-    screenshotOptionalLabel: 'Ajouter une capture d’écran (optionnel)',
+    screenshotRequiredLabel: 'Ajouter une capture d’écran du score (optionnel)',
+    screenshotOptionalLabel: 'Ajouter une capture d’écran du score (optionnel)',
     validateOfficialAdmin: 'Valider le score officiel (Admin)',
-    declareWithProof: 'Déclarer mon score avec capture',
+    declareWithProof: 'Déclarer mon score',
     declareMyScore: 'Déclarer mon score',
     adminScoreValidated: 'Score officiel validé.',
     scoresMatchImmediate: 'Les deux scores sont identiques : match validé immédiatement !',
     disputeOpenedMsg:
       'Scores différents détectés : un litige est ouvert pour arbitrage par l’administrateur.',
     scoreSavedWaitOpponent:
-      'Score et capture enregistrés. En attente de la déclaration de votre adversaire.',
+      'Score enregistré. En attente de la déclaration de votre adversaire.',
     forfeitSectionTitle: 'Forfait (Admin)',
     deadlineExceeded: 'Date limite dépassée',
     orConfirmedAbsence: 'Ou absence avérée',
@@ -524,10 +525,10 @@ export const fr: TranslationDictionary = {
     appealSentMsg: 'Recours envoyé à l’administrateur pour réexamen.',
     editScoreAdmin: 'Corriger le score (Admin)',
     disputedModalNotice:
-      'Litige ouvert. Comparez les deux captures ci-dessus et validez le score officiel.',
+      'Litige ouvert. Comparez les déclarations et captures ci-dessus puis validez le score officiel.',
     defaultBanReason: 'Capture d’écran truquée',
     scoreSavedWaitOpponentModal:
-      'Votre score est enregistré. En attente de la déclaration avec capture de votre adversaire.',
+      'Votre score est enregistré. En attente de la déclaration de votre adversaire.',
     decreaseScoreAria: 'Diminuer le score',
     increaseScoreAria: 'Augmenter le score',
   },
@@ -640,7 +641,7 @@ export const fr: TranslationDictionary = {
   myMatches: {
     guestTitle: 'Vos matchs eFootball',
     guestSubtitle:
-      'Connectez-vous pour consulter vos rencontres à jouer, gérer les dates limites et déclarer vos scores avec capture d’écran.',
+      'Connectez-vous pour consulter vos rencontres à jouer, discuter avec vos adversaires et déclarer vos scores.',
     signInBtn: 'Se connecter',
     title: 'Mes matchs',
     pendingCountSingular: 'rencontre en attente',
@@ -702,7 +703,7 @@ export const fr: TranslationDictionary = {
     squareBtn: 'Format Carré (1:1)',
     storyBtn: 'Format Story (9:16)',
     downloadPng: 'Télécharger l’image (.png)',
-    canvasHeader: 'STRIKER ARENA',
+    canvasHeader: 'AUREO AGON',
     canvasSubheader: 'eFootball Mobile · {format} · En ligne',
     canvasStartDate: 'DATE DE DÉBUT',
     canvasSpotsLeft: 'PLACES RESTANTES',
@@ -721,8 +722,8 @@ export const fr: TranslationDictionary = {
         body: 'Chaque tour possède une date limite affichée sur la feuille de match. Vous pouvez signaler que vous êtes prêt si votre adversaire ne répond pas, demander +48 h (soumis à son accord) ou proposer une annulation.',
       },
       {
-        title: '3. Scores avec capture obligatoire',
-        body: 'Chaque joueur déclare son score en joignant une capture d’écran du résultat final. Si les deux scores correspondent, le match est validé tout de suite. S’ils diffèrent, un litige s’ouvre pour arbitrage admin.',
+        title: '3. Validation des scores & captures acceptées',
+        body: 'Chaque joueur déclare son score (capture d’écran acceptée et conseillée comme preuve, mais facultative). Si les deux scores sont identiques des deux côtés, le match est validé tout de suite. S’ils diffèrent, un litige s’ouvre pour arbitrage admin.',
       },
       {
         title: '4. Recours et fair-play',
@@ -781,7 +782,7 @@ export const fr: TranslationDictionary = {
       'Compétition officielle ouverte à tous les joueurs : chaque victoire rapporte des points au classement général.',
     publicShareBanner: 'Page publique Saison {n} · Partageable directement sur WhatsApp',
     whatsappShareText:
-      'Découvre la Saison {n} ({category}) sur Striker Arena (classements, calendrier et palmarès) : {url}',
+      'Découvre la Saison {n} ({category}) sur Aureo Agon (classements, calendrier et palmarès) : {url}',
     tabs: {
       standings: 'Classement',
       calendar: 'Calendrier & Litiges',
@@ -867,7 +868,7 @@ export const fr: TranslationDictionary = {
     adminAddPlayerTitle: 'Ajouter un joueur (Admin)',
     setupMissingNotice:
       'Les tables des Saisons ne sont pas encore créées dans Supabase. Exécutez supabase/migration_v3.sql et supabase/migration_v6_categories_and_seasons.sql dans l’éditeur SQL.',
-    waitingOpponentLabel: 'Score & capture envoyés · En attente de l’adversaire',
+    waitingOpponentLabel: 'Score envoyé · En attente de l’adversaire',
     proof1Label: 'Capture J1',
     proof2Label: 'Capture J2',
     createSeasonBtn: 'Nouvelle saison',
@@ -889,11 +890,11 @@ export const fr: TranslationDictionary = {
     title: 'Ligue Amicale',
     badge: 'CLASSEMENT ELO 1V1 · SÉPARÉ DU CLASSEMENT GÉNÉRAL',
     subtitle:
-      'Défiez n’importe quel joueur en 1v1, déclarez vos scores avec capture d’écran et grimpez de la Division 10 à la Division 1.',
+      'Défiez n’importe quel joueur en 1v1, déclarez vos scores (capture acceptée) et grimpez de la Division 10 à la Division 1.',
     isolatedNotice:
       'Espace dédié : la Ligue Amicale dispose de son propre classement Elo et ne modifie pas le classement général des tournois.',
     setupMissingNotice:
-      'Les tables de la Ligue Amicale ne sont pas encore créées dans Supabase. Exécutez supabase/migration_v8_friendly_league.sql dans l’éditeur SQL.',
+      'Les tables de la Ligue Amicale ne sont pas encore créées dans Supabase. Exécutez supabase/migration_v8_friendly_league.sql puis supabase/migration_v10_chat_and_optional_proofs.sql dans l’éditeur SQL.',
     tabs: {
       rankings: 'Classement',
       challenges: 'Mes défis',
@@ -933,7 +934,7 @@ export const fr: TranslationDictionary = {
     recentFormLabel: 'Forme récente',
     challengeBtn: 'Défier',
     challengeSentMsg: 'Défi envoyé ! En attente de la réponse du joueur.',
-    challengeAcceptedMsg: 'Défi accepté ! Jouez votre match puis déclarez le score avec capture.',
+    challengeAcceptedMsg: 'Défi accepté ! Jouez votre match puis déclarez le score.',
     challengeDeclinedMsg: 'Défi refusé.',
     challengeCancelledMsg: 'Défi annulé.',
     pendingBadge: 'En attente',
@@ -963,8 +964,9 @@ export const fr: TranslationDictionary = {
     finishedStatusLabel: 'Validé',
     declareModalTitle: 'Déclarer le résultat',
     scoreLabel: 'Score du match',
-    proofRequiredLabel: 'Capture d’écran obligatoire',
-    submitScoreBtn: 'Valider avec capture',
+    proofRequiredLabel: 'Capture d’écran (optionnelle, acceptée comme preuve)',
+    proofOptionalLabel: 'Capture d’écran (optionnelle, acceptée comme preuve)',
+    submitScoreBtn: 'Valider mon score',
     disputeReasonLabel: 'Motif du litige',
     disputeReasonPlaceholder: 'Ex. Score contesté, déconnexion, fausse capture...',
     submitDisputeBtn: 'Envoyer le litige',
@@ -992,5 +994,33 @@ export const fr: TranslationDictionary = {
     proof2Label: 'Capture défié',
     dailyCapProgress: '{count}/3 aujourd’hui',
     anyPlayerAllowedHint: 'Vous pouvez défier un joueur de n’importe quelle ville ou université.',
+  },
+  chat: {
+    openChatBtn: 'Discussion',
+    tournamentTitle: 'Discussion du tournoi',
+    tournamentSubtitle: 'Échangez directement sur la plateforme avec les joueurs et l’organisateur.',
+    matchTitle: 'Discussion du match',
+    matchSubtitle: 'Coordonnez l’heure du match et le code salon ici.',
+    antiContactNotice:
+      'Règle anti-contact : il est interdit d’envoyer un numéro de téléphone, lien ou réseau social (WhatsApp, Telegram, etc.).',
+    emptyMessages: 'Aucun message pour le moment. Lancez la discussion !',
+    placeholder: 'Écrivez votre message (sans numéro ni contact)...',
+    sendBtn: 'Envoyer',
+    sending: 'Envoi...',
+    signInToChat: 'Connectez-vous pour participer à la discussion.',
+    bannedCannotChat: 'Votre compte est suspendu : vous ne pouvez pas envoyer de messages.',
+    setupMissing:
+      'La messagerie nécessite d’exécuter supabase/migration_v10_chat_and_optional_proofs.sql dans Supabase.',
+    blockedPhone:
+      'Message bloqué : il est interdit d’envoyer un numéro de téléphone (seuls les scores comme 2-1 ou heures comme 20h30 sont autorisés).',
+    blockedLinkOrEmail:
+      'Message bloqué : les liens externes, adresses e-mail et @identifiants sont interdits.',
+    blockedKeyword:
+      'Message bloqué : il est interdit de demander ou partager un contact externe (WhatsApp, Telegram, téléphone...).',
+    tooLong: 'Le message ne doit pas dépasser 500 caractères.',
+    deleteMessageAria: 'Supprimer le message',
+    organizerBadge: 'Admin',
+    justNow: 'À l’instant',
+    refreshAria: 'Actualiser la discussion',
   },
 };

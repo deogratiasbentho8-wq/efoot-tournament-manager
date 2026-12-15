@@ -1,8 +1,8 @@
 -- ============================================================================
--- STRIKER ARENA (eFoot) - Migration V9 :
+-- AUREO CAMPUS (eFootball) - Migration V9 :
 --   1. Correction sauvegarde/saisie des informations joueur (profiles + RLS)
 --   2. Saisons multi-catégories : 'university' | 'inter_state' | 'open' (Général)
---   3. Assouplissement inscription season_players pour les saisons 'open'
+--   3. Assouplissement inscription & RLS season_players pour les saisons 'open'
 -- Script additif, idempotent et non destructif : ne supprime aucune donnée.
 -- Exécutez ce fichier dans l'Éditeur SQL de Supabase.
 -- ============================================================================
@@ -46,6 +46,9 @@ create index if not exists idx_profiles_country
   on public.profiles(country)
   where country is not null;
 
+grant select on public.profiles to anon;
+grant select, insert, update on public.profiles to authenticated;
+
 drop policy if exists "Lecture publique des profils" on public.profiles;
 create policy "Lecture publique des profils"
   on public.profiles for select
@@ -82,6 +85,9 @@ begin
       add column if not exists competition_category text not null default 'open';
 
     alter table public.seasons
+      alter column competition_category set default 'open';
+
+    alter table public.seasons
       drop constraint if exists seasons_competition_category_check;
 
     alter table public.seasons
@@ -97,6 +103,10 @@ begin
     declare
       v_caller uuid := auth.uid();
     begin
+      if pg_trigger_depth() > 1 then
+        return new;
+      end if;
+
       if v_caller is null then
         if current_user in ('postgres', 'supabase_admin', 'service_role') then
           return new;
@@ -163,6 +173,10 @@ begin
       v_prof_country text;
       v_prof_city text;
     begin
+      if pg_trigger_depth() > 1 then
+        return new;
+      end if;
+
       if v_caller is null and current_user in ('postgres', 'supabase_admin', 'service_role') then
         return new;
       end if;
@@ -238,5 +252,23 @@ begin
       before insert or update of season_id, user_id, city, university, country
       on public.season_players
       for each row execute function public.enforce_season_player_eligibility();
+
+    -- Garantir que la politique RLS INSERT n'exige plus ville/université pour les saisons 'open'
+    drop policy if exists "Inscription joueur ou ajout admin en saison" on public.season_players;
+    create policy "Inscription joueur ou ajout admin en saison"
+      on public.season_players for insert
+      to authenticated
+      with check (
+        public.is_super_admin()
+        or (
+          user_id = auth.uid()
+          and not public.is_user_banned(auth.uid())
+          and registration_status = 'approved'
+          and exists (
+            select 1 from public.seasons s
+            where s.id = season_id and s.status = 'registration'
+          )
+        )
+      );
   end if;
 end $$;

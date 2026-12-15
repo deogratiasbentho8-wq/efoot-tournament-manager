@@ -274,4 +274,24 @@ export interface FriendlyLeagueMatch {
   updated_at?: string;
 }
 
+export type ChatScope = 'tournament' | 'match' | 'season_match' | 'friendly_match';
+
+export type ChatTarget =
+  | { scope: 'tournament'; tournamentId: string }
+  | { scope: 'match'; matchId: string }
+  | { scope: 'season_match'; seasonMatchId: string }
+  | { scope: 'friendly_match'; friendlyMatchId: string };
+
+export interface PlatformMessage {
+  id: string;
+  scope: ChatScope;
+  tournament_id: string | null;
+  match_id: string | null;
+  season_match_id: string | null;
+  friendly_match_id: string | null;
+  sender_id: string;
+  content: string;
+  created_at: string;
+}
+
 

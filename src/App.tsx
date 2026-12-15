@@ -26,6 +26,7 @@ import { SeasonOneView } from './components/SeasonOneView';
 import { SupabaseSetupNotice } from './components/SupabaseSetupNotice';
 import { TournamentDetailView } from './components/TournamentDetailView';
 import { TournamentsView } from './components/TournamentsView';
+import { BrandLogo } from './components/ui/BrandLogo';
 import { GameplayBackdrop } from './components/ui/GameplayBackdrop';
 import { SpaceArenaCanvas } from './components/ui/SpaceArenaCanvas';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -112,6 +113,12 @@ function MainApp() {
     if (initialRoute.seasonNumber !== null) return 'seasons';
     return 'home';
   });
+  const [allowAdminDirectLogin] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('admin') === '1';
+  });
+  const canAccessAdmin = isSuperAdmin || allowAdminDirectLogin;
+
   const [selectedPublicProfileUserId, setSelectedPublicProfileUserId] = useState<string | null>(
     null
   );
@@ -149,6 +156,12 @@ function MainApp() {
     }
     window.history.replaceState({}, '', url.toString());
   }, [activeNav, selectedTournamentId, selectedSeasonNumber]);
+
+  useEffect(() => {
+    if (activeNav === 'admin' && !canAccessAdmin) {
+      setActiveNav('home');
+    }
+  }, [activeNav, canAccessAdmin]);
 
   const loadTournaments = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -335,37 +348,34 @@ function MainApp() {
 
   return (
     <div className="min-h-screen arena-canvas text-[#F8FAFC] flex flex-col relative">
-      {isHomeView ? (
-        <SpaceArenaCanvas />
-      ) : (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
-          >
-            <img
-              src={arenaSilhouettesWide}
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              className="hidden sm:block w-full h-full object-cover object-center opacity-35 arena-hero-pan"
-            />
-            <img
-              src={arenaSilhouettesMobile}
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              className="sm:hidden w-full h-full object-cover object-center opacity-40 arena-hero-pan"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#04091E]/45 via-[#050B24]/78 to-[#04091E]/95" />
-          </div>
+      <SpaceArenaCanvas />
+      <GameplayBackdrop />
 
-          <GameplayBackdrop />
-        </>
+      {!isHomeView && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none opacity-45"
+        >
+          <img
+            src={arenaSilhouettesWide}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="hidden sm:block w-full h-full object-cover object-center opacity-35 arena-hero-pan"
+          />
+          <img
+            src={arenaSilhouettesMobile}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="sm:hidden w-full h-full object-cover object-center opacity-40 arena-hero-pan"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#04091E]/35 via-[#050B24]/70 to-[#04091E]/90" />
+        </div>
       )}
 
       {/* Menu flottant aux bords arrondis */}
@@ -374,10 +384,13 @@ function MainApp() {
           <button
             type="button"
             onClick={() => handleTabChange('home')}
-            className="text-xs sm:text-sm lg:text-base font-display font-bold tracking-wider uppercase text-white whitespace-nowrap shrink-0 min-h-[48px] flex items-center"
+            className="text-xs sm:text-sm lg:text-base font-display font-bold tracking-wider uppercase text-white whitespace-nowrap shrink-0 min-h-[48px] flex items-center gap-2"
           >
-            {t.common.brandTop}{' '}
-            <span className="text-[#FFE600] ml-1.5">{t.common.brandBottom}</span>
+            <BrandLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 drop-shadow-[0_0_12px_rgba(255,230,0,0.28)]" />
+            <span>
+              {t.common.brandTop}{' '}
+              <span className="text-[#FFE600] ml-1">{t.common.brandBottom}</span>
+            </span>
           </button>
 
           {/* Navigation desktop */}
@@ -461,17 +474,19 @@ function MainApp() {
               {t.nav.myMatches}
               {pendingActionCount > 0 ? ` (${pendingActionCount})` : ''}
             </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange('admin')}
-              className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'admin' && !selectedPublicProfileStats
-                  ? 'text-[#FFE600] font-semibold'
-                  : 'text-[#B8C4E0] hover:text-white'
-              }`}
-            >
-              {t.nav.admin}
-            </button>
+            {canAccessAdmin && (
+              <button
+                type="button"
+                onClick={() => handleTabChange('admin')}
+                className={`min-h-[48px] px-1 transition-colors whitespace-nowrap shrink-0 ${
+                  activeNav === 'admin' && !selectedPublicProfileStats
+                    ? 'text-[#FFE600] font-semibold'
+                    : 'text-[#B8C4E0] hover:text-white'
+                }`}
+              >
+                {t.nav.admin}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleTabChange('profile')}
@@ -667,7 +682,7 @@ function MainApp() {
               />
             )}
 
-            {activeNav === 'admin' && (
+            {activeNav === 'admin' && canAccessAdmin && (
               <AdminSpaceView
                 onOpenTournament={(id) => {
                   setSelectedTournamentId(id);
@@ -821,19 +836,21 @@ function MainApp() {
           <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.matchesMobile}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => handleTabChange('admin')}
-          className={`flex-1 min-w-[56px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
-            activeNav === 'admin' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
-          }`}
-        >
-          {activeNav === 'admin' && (
-            <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
-          )}
-          <Shield className="w-[18px] h-[18px]" />
-          <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.admin}</span>
-        </button>
+        {canAccessAdmin && (
+          <button
+            type="button"
+            onClick={() => handleTabChange('admin')}
+            className={`flex-1 min-w-[56px] min-h-[48px] h-full relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              activeNav === 'admin' ? 'text-[#FFE600]' : 'text-[#94A3B8]'
+            }`}
+          >
+            {activeNav === 'admin' && (
+              <span className="absolute top-0 w-7 h-0.5 bg-[#FFE600] rounded-full shadow-[0_0_10px_#FFE600]" />
+            )}
+            <Shield className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium whitespace-nowrap">{t.nav.admin}</span>
+          </button>
+        )}
 
         <button
           type="button"

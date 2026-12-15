@@ -43,6 +43,7 @@ import {
 } from '../lib/tournamentApi';
 import type { CompetitionCategory, Player, Profile, RegistrationMode } from '../types/database';
 import { BracketView } from './BracketView';
+import { ChatPanel } from './ChatPanel';
 import { DraftLobbySection } from './DraftLobbySection';
 import { MatchDetailView } from './MatchDetailView';
 import { MatchesList } from './MatchesList';
@@ -61,7 +62,7 @@ interface TournamentDetailViewProps {
   onSelectPublicProfile?: (userId: string) => void;
 }
 
-type DetailTab = 'info' | 'participants' | 'matches' | 'bracket' | 'standings';
+type DetailTab = 'info' | 'participants' | 'matches' | 'bracket' | 'standings' | 'chat';
 
 function toDatetimeLocalInput(iso?: string | null): string {
   if (!iso) return '';
@@ -492,6 +493,7 @@ export function TournamentDetailView({
     { id: 'matches', label: t.tournaments.tabs.matches },
     { id: 'bracket', label: t.tournaments.tabs.bracket },
     { id: 'standings', label: t.tournaments.tabs.standings },
+    { id: 'chat', label: t.tournaments.tabs.chat },
   ];
 
   return (
@@ -840,7 +842,7 @@ export function TournamentDetailView({
       </section>
 
       <div className="hud-card rounded-xl p-1 overflow-x-auto no-scrollbar">
-        <div className="flex sm:grid sm:grid-cols-5 gap-1 min-w-max sm:min-w-0">
+        <div className="flex sm:grid sm:grid-cols-6 gap-1 min-w-max sm:min-w-0">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -1162,6 +1164,16 @@ export function TournamentDetailView({
             onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
           />
         ))}
+
+      {activeTab === 'chat' && (
+        <div className="animate-enter">
+          <ChatPanel
+            target={{ scope: 'tournament', tournamentId: tournament.id }}
+            organizerUserId={tournament.created_by}
+            onRequireAuth={onRequireAuth}
+          />
+        </div>
+      )}
 
       <ShareCardModal
         open={shareModalOpen}

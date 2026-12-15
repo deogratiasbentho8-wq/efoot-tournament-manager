@@ -203,7 +203,7 @@ export async function submitFriendlyMatchScore(input: {
   userId: string;
   score1: number;
   score2: number;
-  proofFile: File;
+  proofFile?: File | null;
 }): Promise<'pending_confirmation' | 'finished' | 'disputed'> {
   const client = requireSupabase();
   const isP1 = input.match.challenger_id === input.userId;
@@ -213,7 +213,9 @@ export async function submitFriendlyMatchScore(input: {
   }
 
   const slot: 'p1' | 'p2' = isP1 ? 'p1' : 'p2';
-  const proofUrl = await uploadFriendlyMatchProof(input.match.id, slot, input.proofFile);
+  const proofUrl = input.proofFile
+    ? await uploadFriendlyMatchProof(input.match.id, slot, input.proofFile)
+    : null;
   const nowIso = new Date().toISOString();
 
   const slotPayload = isP1

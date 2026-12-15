@@ -583,16 +583,18 @@ export async function submitPlayerMatchScore(input: {
   score2: number;
   penalties1: number | null;
   penalties2: number | null;
-  proofFile: File;
+  proofFile?: File | null;
   userId: string;
 }): Promise<'pending_confirmation' | 'finished' | 'disputed'> {
   const client = requireClient();
-  const proofUrl = await uploadMatchProof(
-    input.tournament.id,
-    input.match.id,
-    input.proofFile,
-    input.slot
-  );
+  const proofUrl = input.proofFile
+    ? await uploadMatchProof(
+        input.tournament.id,
+        input.match.id,
+        input.proofFile,
+        input.slot
+      )
+    : null;
   const nowIso = new Date().toISOString();
 
   const slotPayload =

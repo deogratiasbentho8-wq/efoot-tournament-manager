@@ -12,13 +12,14 @@ export function GameplayBackdrop() {
       <svg
         viewBox="0 0 1200 800"
         preserveAspectRatio="xMidYMid slice"
-        className="w-full h-full opacity-[0.18] sm:opacity-[0.22]"
+        className="w-full h-full opacity-[0.26] sm:opacity-[0.32]"
       >
         <defs>
           <linearGradient id="passGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FFE600" stopOpacity="0" />
-            <stop offset="55%" stopColor="#FFE600" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="0%" stopColor="#22D3EE" stopOpacity="0" />
+            <stop offset="48%" stopColor="#22D3EE" stopOpacity="0.88" />
+            <stop offset="80%" stopColor="#FFE600" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="1" />
           </linearGradient>
 
           <path
@@ -34,11 +35,11 @@ export function GameplayBackdrop() {
         </defs>
 
         {/* Lignes épurées du terrain */}
-        <g stroke="rgba(255,255,255,0.16)" strokeWidth="1.4" fill="none">
+        <g stroke="rgba(125,211,252,0.24)" strokeWidth="1.5" fill="none">
           <rect x="70" y="60" width="1060" height="680" rx="8" />
           <line x1="600" y1="60" x2="600" y2="740" />
           <circle cx="600" cy="400" r="95" />
-          <circle cx="600" cy="400" r="3" fill="rgba(255,255,255,0.28)" />
+          <circle cx="600" cy="400" r="3.5" fill="rgba(255,230,0,0.45)" />
           {/* Surfaces de réparation */}
           <rect x="70" y="235" width="140" height="330" />
           <rect x="990" y="235" width="140" height="330" />
@@ -48,45 +49,45 @@ export function GameplayBackdrop() {
         <use
           href="#tacticalPlayPath"
           stroke="url(#passGlow)"
-          strokeWidth="2.2"
+          strokeWidth="2.6"
           strokeDasharray="10 14"
           className="pitch-pass-flow"
         />
         <use
           href="#tacticalCounterPath"
-          stroke="rgba(255, 230, 0, 0.28)"
-          strokeWidth="1.5"
+          stroke="rgba(34, 211, 238, 0.44)"
+          strokeWidth="1.8"
           strokeDasharray="6 14"
           className="pitch-pass-flow-slow"
         />
 
         {/* Points de relais tactiques (déplacements des joueurs) */}
         <g className="tactical-node-drift">
-          <circle cx="560" cy="440" r="14" fill="none" stroke="#FFE600" strokeOpacity="0.45" strokeWidth="1.5" />
-          <circle cx="560" cy="440" r="4" fill="#FFE600" fillOpacity="0.7" />
+          <circle cx="560" cy="440" r="15" fill="none" stroke="#FFE600" strokeOpacity="0.65" strokeWidth="1.8" />
+          <circle cx="560" cy="440" r="4.5" fill="#FFE600" fillOpacity="0.9" />
         </g>
         <g className="tactical-node-drift-alt">
-          <circle cx="940" cy="245" r="14" fill="none" stroke="#FFFFFF" strokeOpacity="0.4" strokeWidth="1.5" />
-          <circle cx="940" cy="245" r="4" fill="#FFFFFF" fillOpacity="0.65" />
+          <circle cx="940" cy="245" r="15" fill="none" stroke="#22D3EE" strokeOpacity="0.65" strokeWidth="1.8" />
+          <circle cx="940" cy="245" r="4.5" fill="#22D3EE" fillOpacity="0.9" />
         </g>
 
         {/* Ballon en circulation le long de l'action offensive */}
         <g className="ball-motion-group">
-          <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
+          <animateMotion dur="8.5s" repeatCount="indefinite" rotate="auto">
             <mpath href="#tacticalPlayPath" />
           </animateMotion>
-          <circle r="13" fill="rgba(255,230,0,0.22)" />
-          <circle r="7.5" fill="#FFFFFF" stroke="#050B24" strokeWidth="1.4" />
+          <circle r="15" fill="rgba(255,230,0,0.34)" />
+          <circle r="8" fill="#FFFFFF" stroke="#050B24" strokeWidth="1.4" />
           <polygon points="0,-3.5 3.2,-1 2,2.8 -2,2.8 -3.2,-1" fill="#050B24" />
         </g>
 
-        {/* Second ballon de contre-attaque discret */}
-        <g className="ball-motion-group" opacity="0.65">
-          <animateMotion dur="13s" repeatCount="indefinite">
+        {/* Second ballon de contre-attaque */}
+        <g className="ball-motion-group" opacity="0.85">
+          <animateMotion dur="12s" repeatCount="indefinite">
             <mpath href="#tacticalCounterPath" />
           </animateMotion>
-          <circle r="9" fill="rgba(56,189,248,0.18)" />
-          <circle r="5" fill="#FFE600" stroke="#050B24" strokeWidth="1" />
+          <circle r="11" fill="rgba(34,211,238,0.32)" />
+          <circle r="5.5" fill="#FFE600" stroke="#050B24" strokeWidth="1" />
         </g>
       </svg>
     </div>

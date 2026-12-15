@@ -263,16 +263,14 @@ export async function submitSeasonPlayerScore(input: {
   slot: 'p1' | 'p2';
   score1: number;
   score2: number;
-  proofFile: File;
+  proofFile?: File | null;
   userId: string;
 }): Promise<'pending_confirmation' | 'finished' | 'disputed'> {
   const client = requireSupabase();
   const { match, slot, score1, score2, proofFile, userId } = input;
-  if (!proofFile) {
-    throw new Error('Score valide et capture de preuve obligatoires pour déclarer le match.');
-  }
-
-  const proofUrl = await uploadSeasonMatchProof(match.season_id, match.id, proofFile, slot);
+  const proofUrl = proofFile
+    ? await uploadSeasonMatchProof(match.season_id, match.id, proofFile, slot)
+    : null;
   const nowIso = new Date().toISOString();
 
   const otherSubmitted =
