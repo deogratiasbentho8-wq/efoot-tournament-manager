@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const en: TranslationDictionary = {
   common: {
-    brandTop: 'AUREO',
-    brandBottom: 'AGON',
+    brandTop: 'ARENA',
+    brandBottom: 'PUGILUM',
     back: 'Back',
     close: 'Close',
     cancel: 'Cancel',
@@ -228,7 +228,7 @@ export const en: TranslationDictionary = {
     descriptionSuffix: 'in the Supabase SQL Editor.',
   },
   home: {
-    badge: 'AUREO AGON · EFOOTBALL ESPORTS',
+    badge: 'ARENA PUGILUM · EFOOTBALL ESPORTS',
     heroLine1: 'STEP INTO THE',
     heroHighlight: 'ARENA.',
     subtitle:
@@ -257,7 +257,7 @@ export const en: TranslationDictionary = {
     seasonBannerSubtitle:
       'Compete across open, university, or inter-state formats and claim the official Hall of Fame.',
     seasonBannerCta: 'Explore Seasons',
-    aboutTitle: 'What does Aureo Agon do?',
+    aboutTitle: 'What does Arena Pugilum do?',
     aboutSubtitle:
       'Everything you need to organize, play, and referee fair, fast, and transparent eFootball Mobile competitions.',
     aboutCards: [
@@ -696,7 +696,7 @@ export const en: TranslationDictionary = {
     squareBtn: 'Square (1:1)',
     storyBtn: 'Story (9:16)',
     downloadPng: 'Download image (.png)',
-    canvasHeader: 'AUREO AGON',
+    canvasHeader: 'ARENA PUGILUM',
     canvasSubheader: 'eFootball Mobile · {format} · Online',
     canvasStartDate: 'START DATE',
     canvasSpotsLeft: 'SPOTS LEFT',
@@ -774,7 +774,7 @@ export const en: TranslationDictionary = {
       'Official open championship for all players: every match counts toward the overall standings.',
     publicShareBanner: 'Public Season {n} page · Ready to share on WhatsApp',
     whatsappShareText:
-      'Check out Season {n} ({category}) on Aureo Agon (rankings, schedule and hall of fame): {url}',
+      'Check out Season {n} ({category}) on Arena Pugilum (rankings, schedule and hall of fame): {url}',
     tabs: {
       standings: 'Standings',
       calendar: 'Schedule & Disputes',

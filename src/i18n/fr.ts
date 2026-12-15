@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const fr: TranslationDictionary = {
   common: {
-    brandTop: 'AUREO',
-    brandBottom: 'AGON',
+    brandTop: 'ARENA',
+    brandBottom: 'PUGILUM',
     back: 'Retour',
     close: 'Fermer',
     cancel: 'Annuler',
@@ -231,7 +231,7 @@ export const fr: TranslationDictionary = {
     descriptionSuffix: 'dans l’éditeur SQL Supabase.',
   },
   home: {
-    badge: 'AUREO AGON · ARÈNE EFOOTBALL',
+    badge: 'ARENA PUGILUM · ARÈNE EFOOTBALL',
     heroLine1: 'ENTRE DANS',
     heroHighlight: "L'ARÈNE.",
     subtitle:
@@ -260,7 +260,7 @@ export const fr: TranslationDictionary = {
     seasonBannerSubtitle:
       'Affronte les meilleurs joueurs en format ouvert, universitaire ou inter-États et vise le palmarès officiel.',
     seasonBannerCta: 'Accéder aux Saisons',
-    aboutTitle: 'Que fait Aureo Agon ?',
+    aboutTitle: 'Que fait Arena Pugilum ?',
     aboutSubtitle:
       'Tout ce qu’il faut pour organiser, jouer et arbitrer des compétitions eFootball Mobile sérieuses, rapides et transparentes.',
     aboutCards: [
@@ -703,7 +703,7 @@ export const fr: TranslationDictionary = {
     squareBtn: 'Format Carré (1:1)',
     storyBtn: 'Format Story (9:16)',
     downloadPng: 'Télécharger l’image (.png)',
-    canvasHeader: 'AUREO AGON',
+    canvasHeader: 'ARENA PUGILUM',
     canvasSubheader: 'eFootball Mobile · {format} · En ligne',
     canvasStartDate: 'DATE DE DÉBUT',
     canvasSpotsLeft: 'PLACES RESTANTES',
@@ -782,7 +782,7 @@ export const fr: TranslationDictionary = {
       'Compétition officielle ouverte à tous les joueurs : chaque victoire rapporte des points au classement général.',
     publicShareBanner: 'Page publique Saison {n} · Partageable directement sur WhatsApp',
     whatsappShareText:
-      'Découvre la Saison {n} ({category}) sur Aureo Agon (classements, calendrier et palmarès) : {url}',
+      'Découvre la Saison {n} ({category}) sur Arena Pugilum (classements, calendrier et palmarès) : {url}',
     tabs: {
       standings: 'Classement',
       calendar: 'Calendrier & Litiges',

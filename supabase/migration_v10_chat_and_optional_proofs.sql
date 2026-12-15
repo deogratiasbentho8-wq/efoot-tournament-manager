@@ -1,5 +1,5 @@
 -- ============================================================================
--- AUREO AGON (eFootball) - Migration V10 :
+-- ARENA PUGILUM (eFootball) - Migration V10 :
 --   1. Captures d'écran OPTIONNELLES : deux scores identiques valident le match
 --      immédiatement (Tournois, Saisons et Ligue Amicale), même sans capture.
 --      Les captures restent acceptées et affichées comme preuves en cas de litige.
