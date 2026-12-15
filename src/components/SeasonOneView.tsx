@@ -45,6 +45,7 @@ import {
   registerForSeason,
   removeSeasonPlayer,
   submitSeasonPlayerScore,
+  updateSeasonCategory,
   type SeasonBundle,
 } from '../lib/seasonApi';
 import {
@@ -94,12 +95,13 @@ export function SeasonOneView({
   const [showCreateSeason, setShowCreateSeason] = useState(false);
   const [newSeasonNumber, setNewSeasonNumber] = useState(2);
   const [newSeasonTitle, setNewSeasonTitle] = useState('');
-  const [newSeasonCategory, setNewSeasonCategory] = useState<SeasonCategory>('inter_state');
+  const [newSeasonCategory, setNewSeasonCategory] = useState<SeasonCategory>('open');
   const [newMinPlayers, setNewMinPlayers] = useState(16);
   const [newMaxPlayers, setNewMaxPlayers] = useState(32);
   const [newRewardText, setNewRewardText] = useState('');
   const [newRulesText, setNewRulesText] = useState('');
   const [creatingSeason, setCreatingSeason] = useState(false);
+  const [updatingCategory, setUpdatingCategory] = useState(false);
 
   // Registration form state
   const [pseudo, setPseudo] = useState('');
@@ -190,6 +192,11 @@ export function SeasonOneView({
     if (seasonCategory === 'inter_state' && (activeTab === 'cities' || activeTab === 'universities')) {
       setActiveTab('standings');
     } else if (seasonCategory === 'university' && activeTab === 'countries') {
+      setActiveTab('standings');
+    } else if (
+      seasonCategory === 'open' &&
+      (activeTab === 'cities' || activeTab === 'universities' || activeTab === 'countries')
+    ) {
       setActiveTab('standings');
     }
   }, [seasonCategory, activeTab]);
@@ -309,6 +316,22 @@ export function SeasonOneView({
     }
   };
 
+  const handleSwitchSeasonCategory = async (nextCat: SeasonCategory) => {
+    if (!season || !isSuperAdmin || nextCat === seasonCategory) return;
+    setUpdatingCategory(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      await updateSeasonCategory(season.id, nextCat);
+      await loadSeason(season.season_number);
+      setFeedback(t.season.categoryUpdatedMsg);
+    } catch (err) {
+      setError(translateErrorMessage(err, t, t.errors.seasonCreateFailed));
+    } finally {
+      setUpdatingCategory(false);
+    }
+  };
+
   const missingUniversityInProfile = Boolean(
     user && seasonCategory === 'university' && !profile?.university?.trim()
   );
@@ -331,13 +354,18 @@ export function SeasonOneView({
         setError(t.errors.seasonRegisterFieldsRequired);
         return;
       }
-    } else {
+    } else if (seasonCategory === 'inter_state') {
       if (!profile?.country?.trim()) {
         setError(t.errors.countryRequiredProfile);
         return;
       }
       if (!pseudo.trim() || !teamName.trim() || !country.trim()) {
         setError(t.errors.seasonRegisterFieldsRequired);
+        return;
+      }
+    } else {
+      if (!pseudo.trim() || !teamName.trim()) {
+        setError(t.errors.missingPseudoAndTeam);
         return;
       }
     }
@@ -354,9 +382,9 @@ export function SeasonOneView({
         userId: user.id,
         pseudo,
         team_name: teamName,
-        city: seasonCategory === 'university' ? city : profile?.city ?? '',
+        city: seasonCategory === 'university' ? city : city || profile?.city || '',
         university: seasonCategory === 'university' ? university : profile?.university ?? '',
-        country: seasonCategory === 'inter_state' ? country : profile?.country ?? null,
+        country: seasonCategory === 'inter_state' ? country : country || profile?.country || null,
       });
       await loadSeason(season.season_number);
     } catch (err) {
@@ -376,9 +404,16 @@ export function SeasonOneView({
         setError(t.errors.seasonRegisterFieldsRequired);
         return;
       }
-    } else if (!adminPseudo.trim() || !adminTeam.trim() || !adminCountry.trim()) {
-      setError(t.errors.seasonRegisterFieldsRequired);
-      return;
+    } else if (seasonCategory === 'inter_state') {
+      if (!adminPseudo.trim() || !adminTeam.trim() || !adminCountry.trim()) {
+        setError(t.errors.seasonRegisterFieldsRequired);
+        return;
+      }
+    } else {
+      if (!adminPseudo.trim() || !adminTeam.trim()) {
+        setError(t.errors.missingPseudoAndTeam);
+        return;
+      }
     }
 
     if (approvedPlayers.length >= season.max_players) {
@@ -393,9 +428,9 @@ export function SeasonOneView({
         userId: null,
         pseudo: adminPseudo,
         team_name: adminTeam,
-        city: seasonCategory === 'university' ? adminCity : '',
+        city: seasonCategory === 'university' ? adminCity : adminCity || '',
         university: seasonCategory === 'university' ? adminUni : '',
-        country: seasonCategory === 'inter_state' ? adminCountry : null,
+        country: seasonCategory === 'open' ? adminCountry || null : seasonCategory === 'inter_state' ? adminCountry : null,
       });
       setAdminPseudo('');
       setAdminTeam('');
@@ -589,10 +624,16 @@ export function SeasonOneView({
           { id: 'universities', label: t.season.tabs.universities },
           { id: 'palmares', label: t.season.tabs.palmares },
         ]
-      : [
+      : seasonCategory === 'inter_state'
+      ? [
           { id: 'standings', label: t.season.tabs.standings },
           { id: 'calendar', label: t.season.tabs.calendar },
           { id: 'countries', label: t.season.tabs.countries },
+          { id: 'palmares', label: t.season.tabs.palmares },
+        ]
+      : [
+          { id: 'standings', label: t.season.tabs.standings },
+          { id: 'calendar', label: t.season.tabs.calendar },
           { id: 'palmares', label: t.season.tabs.palmares },
         ];
 
@@ -646,6 +687,8 @@ export function SeasonOneView({
                         ? 'bg-[#050B24]/15 text-[#050B24]'
                         : sCat === 'inter_state'
                         ? 'bg-[#34D399]/15 text-[#34D399]'
+                        : sCat === 'open'
+                        ? 'bg-[#38BDF8]/15 text-[#7DD3FC]'
                         : 'bg-[#A855F7]/20 text-[#E9D5FF]'
                     }`}
                   >
@@ -730,6 +773,9 @@ export function SeasonOneView({
                 onChange={(e) => setNewSeasonCategory(e.target.value as SeasonCategory)}
                 className="w-full min-h-[44px] px-3 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm"
               >
+                <option value="open" className="bg-[#050B24] text-white">
+                  {t.categories.open}
+                </option>
                 <option value="university" className="bg-[#050B24] text-white">
                   {t.categories.university}
                 </option>
@@ -822,16 +868,39 @@ export function SeasonOneView({
                 className={`inline-flex items-center gap-1 px-3 py-1 rounded-md text-[11px] font-display font-bold uppercase tracking-wider border ${
                   seasonCategory === 'inter_state'
                     ? 'border-[#34D399]/40 bg-[#34D399]/15 text-[#34D399]'
+                    : seasonCategory === 'open'
+                    ? 'border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#7DD3FC]'
                     : 'border-[#FFE600]/40 bg-[#FFE600]/15 text-[#FFE600]'
                 }`}
               >
                 {seasonCategory === 'inter_state' ? (
                   <Globe className="w-3.5 h-3.5" />
+                ) : seasonCategory === 'open' ? (
+                  <Trophy className="w-3.5 h-3.5" />
                 ) : (
                   <Building2 className="w-3.5 h-3.5" />
                 )}
                 <span>{formatCompetitionCategory(seasonCategory, lang)}</span>
               </span>
+              {isSuperAdmin && season && season.status === 'registration' && (
+                <select
+                  aria-label={t.season.seasonCategoryLabel}
+                  disabled={updatingCategory}
+                  value={seasonCategory}
+                  onChange={(e) => handleSwitchSeasonCategory(e.target.value as SeasonCategory)}
+                  className="min-h-[30px] px-2.5 rounded-md bg-[#050B24]/90 border border-white/15 text-[11px] font-semibold text-white focus:outline-none focus:border-[#FFE600]"
+                >
+                  <option value="open" className="bg-[#050B24] text-white">
+                    {t.categories.open}
+                  </option>
+                  <option value="university" className="bg-[#050B24] text-white">
+                    {t.categories.university}
+                  </option>
+                  <option value="inter_state" className="bg-[#050B24] text-white">
+                    {t.categories.inter_state}
+                  </option>
+                </select>
+              )}
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-wider text-white">
               {t.season.title}
@@ -847,6 +916,8 @@ export function SeasonOneView({
             <p className="text-sm text-[#B8C4E0] max-w-2xl">
               {seasonCategory === 'inter_state'
                 ? t.season.subtitleInterState
+                : seasonCategory === 'open'
+                ? t.season.subtitleOpen
                 : t.season.subtitleUniversity}
             </p>
             <p className="text-xs text-[#34D399] font-medium">
@@ -888,7 +959,11 @@ export function SeasonOneView({
         {/* KPIs Saison active */}
         <div
           className={`grid grid-cols-2 ${
-            seasonCategory === 'university' ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+            seasonCategory === 'university'
+              ? 'sm:grid-cols-5'
+              : seasonCategory === 'inter_state'
+              ? 'sm:grid-cols-4'
+              : 'sm:grid-cols-3'
           } gap-2.5`}
         >
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
@@ -918,14 +993,14 @@ export function SeasonOneView({
                 </div>
               </div>
             </>
-          ) : (
+          ) : seasonCategory === 'inter_state' ? (
             <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08]">
               <div className="text-[11px] text-[#94A3B8]">{t.season.kpiCountries}</div>
               <div className="font-mono-num text-lg font-bold text-white mt-0.5">
                 {countryRankings.length}
               </div>
             </div>
-          )}
+          ) : null}
           <div className="bg-[#050B24]/75 rounded-xl p-3 border border-white/[0.08] col-span-2 sm:col-span-1">
             <div className="text-[11px] text-[#94A3B8]">{t.season.kpiDisputes}</div>
             <div
@@ -1014,6 +1089,10 @@ export function SeasonOneView({
                         org:
                           seasonCategory === 'inter_state'
                             ? getCountryLabel(mySeasonPlayer.country, lang)
+                            : seasonCategory === 'open'
+                            ? [mySeasonPlayer.city, getCountryLabel(mySeasonPlayer.country, lang)]
+                                .filter(Boolean)
+                                .join(' · ') || formatCompetitionCategory('open', lang)
                             : [mySeasonPlayer.city, mySeasonPlayer.university]
                                 .filter(Boolean)
                                 .join(' · '),
@@ -1033,6 +1112,8 @@ export function SeasonOneView({
                     <div className="text-xs sm:text-sm text-[#CBD5E1]">
                       {seasonCategory === 'inter_state'
                         ? t.season.registrationSubInterState
+                        : seasonCategory === 'open'
+                        ? t.season.registrationSubOpen
                         : t.season.registrationSubUniversity}
                     </div>
                     <button
@@ -1071,12 +1152,16 @@ export function SeasonOneView({
                       <p className="text-xs text-[#94A3B8]">
                         {seasonCategory === 'inter_state'
                           ? t.season.registrationSubInterState
+                          : seasonCategory === 'open'
+                          ? t.season.registrationSubOpen
                           : t.season.registrationSubUniversity}
                       </p>
                     </div>
                     <div
                       className={`grid grid-cols-1 sm:grid-cols-2 ${
-                        seasonCategory === 'university' ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+                        seasonCategory === 'university' || seasonCategory === 'open'
+                          ? 'lg:grid-cols-4'
+                          : 'lg:grid-cols-3'
                       } gap-2.5`}
                     >
                       <input
@@ -1114,7 +1199,7 @@ export function SeasonOneView({
                             className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
                           />
                         </>
-                      ) : (
+                      ) : seasonCategory === 'inter_state' ? (
                         <select
                           required
                           value={country}
@@ -1130,6 +1215,30 @@ export function SeasonOneView({
                             </option>
                           ))}
                         </select>
+                      ) : (
+                        <>
+                          <input
+                            type="text"
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            placeholder={t.season.cityOptionalPlaceholder}
+                            className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+                          />
+                          <select
+                            value={country}
+                            onChange={(e) => setCountry(e.target.value)}
+                            className="min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
+                          >
+                            <option value="" className="bg-[#050B24] text-[#94A3B8]">
+                              {t.season.countryOptionalPlaceholder}
+                            </option>
+                            {sortedCountries.map((c) => (
+                              <option key={c.code} value={c.code} className="bg-[#050B24] text-white">
+                                {lang === 'en' ? c.en : c.fr}
+                              </option>
+                            ))}
+                          </select>
+                        </>
                       )}
                     </div>
                     <button
@@ -1199,13 +1308,15 @@ export function SeasonOneView({
                         </>
                       ) : (
                         <select
-                          required
+                          required={seasonCategory === 'inter_state'}
                           value={adminCountry}
                           onChange={(e) => setAdminCountry(e.target.value)}
                           className="min-h-[44px] px-3 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-xs"
                         >
                           <option value="" className="bg-[#050B24] text-[#94A3B8]">
-                            {t.season.countryPlaceholder}
+                            {seasonCategory === 'open'
+                              ? t.season.countryOptionalPlaceholder
+                              : t.season.countryPlaceholder}
                           </option>
                           {sortedCountries.map((c) => (
                             <option key={c.code} value={c.code} className="bg-[#050B24] text-white">
@@ -1246,7 +1357,11 @@ export function SeasonOneView({
       <div className="hud-card rounded-xl p-1 overflow-x-auto no-scrollbar">
         <div
           className={`flex sm:grid ${
-            seasonCategory === 'university' ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+            seasonCategory === 'university'
+              ? 'sm:grid-cols-5'
+              : seasonCategory === 'inter_state'
+              ? 'sm:grid-cols-4'
+              : 'sm:grid-cols-3'
           } gap-1 min-w-max sm:min-w-0`}
         >
           {tabs.map((tab) => (
@@ -1286,8 +1401,10 @@ export function SeasonOneView({
                         <th className="py-3 px-2">{t.season.colCity}</th>
                         <th className="py-3 px-2">{t.season.colUniversity}</th>
                       </>
-                    ) : (
+                    ) : seasonCategory === 'inter_state' ? (
                       <th className="py-3 px-2">{t.season.colCountry}</th>
+                    ) : (
+                      <th className="py-3 px-2">{t.season.colCity} / {t.season.colCountry}</th>
                     )}
                     <th className="py-3 px-2 text-center font-mono-num">
                       {t.matches.table.playedTitle}
@@ -1333,9 +1450,15 @@ export function SeasonOneView({
                             {row.player.university}
                           </td>
                         </>
-                      ) : (
+                      ) : seasonCategory === 'inter_state' ? (
                         <td className="py-3 px-2 text-xs text-[#CBD5E1]">
                           {getCountryLabel(row.player.country, lang) || '—'}
+                        </td>
+                      ) : (
+                        <td className="py-3 px-2 text-xs text-[#CBD5E1]">
+                          {[row.player.city, getCountryLabel(row.player.country, lang)]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
                         </td>
                       )}
                       <td className="py-3 px-2 text-center font-mono-num text-[#CBD5E1]">
@@ -1473,10 +1596,14 @@ export function SeasonOneView({
                         const p1Meta =
                           seasonCategory === 'inter_state'
                             ? getCountryLabel(p1?.country, lang)
+                            : seasonCategory === 'open'
+                            ? p1?.team_name
                             : p1?.university;
                         const p2Meta =
                           seasonCategory === 'inter_state'
                             ? getCountryLabel(p2?.country, lang)
+                            : seasonCategory === 'open'
+                            ? p2?.team_name
                             : p2?.university;
 
                         return (
@@ -1504,6 +1631,8 @@ export function SeasonOneView({
                                       p2?.country,
                                       lang
                                     )}`
+                                  : seasonCategory === 'open'
+                                  ? formatCompetitionCategory('open', lang)
                                   : `${p1?.city ?? ''} · ${p2?.city ?? ''}`}
                               </span>
                             </div>
@@ -1905,6 +2034,13 @@ export function SeasonOneView({
                           <div className="text-xs text-[#CBD5E1]">
                             {seasonCategory === 'inter_state'
                               ? getCountryLabel(slot.entry.player.country, lang)
+                              : seasonCategory === 'open'
+                              ? [
+                                  slot.entry.player.city,
+                                  getCountryLabel(slot.entry.player.country, lang),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ') || slot.entry.player.team_name
                               : `${slot.entry.player.city} · ${slot.entry.player.university}`}
                           </div>
                           <div className="font-mono-num text-xs font-bold text-[#FFE600]">
@@ -1954,7 +2090,7 @@ export function SeasonOneView({
                   )}
                 </div>
               </div>
-            ) : (
+            ) : seasonCategory === 'inter_state' ? (
               <div className="bg-[#050B24]/75 rounded-2xl p-5 border border-white/[0.08]">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#34D399] flex items-center gap-1.5">
                   <Globe className="w-4 h-4" />
@@ -1970,7 +2106,7 @@ export function SeasonOneView({
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       )}

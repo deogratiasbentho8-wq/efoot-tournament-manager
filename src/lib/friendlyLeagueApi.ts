@@ -2,7 +2,6 @@ import { supabase } from './supabase';
 import {
   getFriendlyDivision,
   getPortoNovoDateKey,
-  isBeninCountry,
   NO_UNIVERSITY_VALUE,
 } from './friendlyLeagueData';
 import type {
@@ -347,7 +346,7 @@ export async function adminCancelFriendlyMatch(matchId: string): Promise<void> {
   if (error) throw error;
 }
 
-export type FriendlyRankingScope = 'national_benin' | 'city' | 'university';
+export type FriendlyRankingScope = 'national' | 'city' | 'university';
 
 export function computeFriendlyStandings(
   bundle: FriendlyLeagueBundle,
@@ -385,8 +384,11 @@ export function computeFriendlyStandings(
 
   const filteredPlayers = bundle.players.filter((player) => {
     const prof = profilesById.get(player.user_id);
-    if (scope === 'national_benin') {
-      return isBeninCountry(prof?.country);
+    if (scope === 'national') {
+      if (selectedValue && selectedValue !== 'ALL') {
+        return (prof?.country ?? '').trim().toUpperCase() === selectedValue.trim().toUpperCase();
+      }
+      return true;
     }
     if (scope === 'city') {
       if (selectedValue && selectedValue !== 'ALL') {

@@ -114,6 +114,22 @@ export async function createSeason(input: {
   return data as Season;
 }
 
+export async function updateSeasonCategory(
+  seasonId: string,
+  category: SeasonCategory
+): Promise<Season> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('seasons')
+    .update({ competition_category: category })
+    .eq('id', seasonId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Season;
+}
+
 export async function registerForSeason(input: {
   seasonId: string;
   userId: string | null;

@@ -11,12 +11,13 @@ import type {
 } from '../types/database';
 
 export function formatCompetitionCategory(
-  category: CompetitionCategory | undefined | null,
+  category: CompetitionCategory | 'open' | undefined | null,
   lang: Language = 'fr'
 ): string {
   const t = getDictionary(lang);
   if (category === 'university') return t.categories.university;
   if (category === 'inter_state') return t.categories.inter_state;
+  if (category === 'open') return t.categories.open;
   return t.categories.friendly;
 }
 

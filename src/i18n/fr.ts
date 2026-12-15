@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const fr: TranslationDictionary = {
   common: {
-    brandTop: 'EFOOT',
-    brandBottom: 'MANAGER',
+    brandTop: 'STRIKER',
+    brandBottom: 'ARENA',
     back: 'Retour',
     close: 'Fermer',
     cancel: 'Annuler',
@@ -77,6 +77,7 @@ export const fr: TranslationDictionary = {
     university: 'Universitaire',
     inter_state: 'Inter-États',
     friendly: 'Amicaux',
+    open: 'Général (Ouvert)',
     universityShort: 'Univ.',
     inter_stateShort: 'Inter-États',
     friendlyShort: 'Amical',
@@ -227,10 +228,11 @@ export const fr: TranslationDictionary = {
     descriptionSuffix: 'dans l’éditeur SQL Supabase.',
   },
   home: {
-    badge: 'EFOOT MANAGER',
+    badge: 'STRIKER ARENA · ARÈNE EFOOTBALL',
     heroLine1: 'ENTRE DANS',
     heroHighlight: "L'ARÈNE.",
-    subtitle: 'Crée tes tournois eFootball, défie tes amis et grimpe au classement.',
+    subtitle:
+      'La plateforme compétitive eFootball Mobile : crée tes tournois, participe aux Saisons officielles et grimpe en Ligue Amicale 1v1.',
     viewTournaments: 'Voir les tournois',
     createTournament: 'Créer un tournoi',
     ongoingTitle: 'Tournois en cours',
@@ -251,10 +253,41 @@ export const fr: TranslationDictionary = {
     noNewsYet: 'Aucune actualité disponible pour le moment.',
     readSource: 'Source officielle',
     seasonBannerTag: 'COMPÉTITIONS OFFICIELLES · SAISONS',
-    seasonBannerTitle: 'SAISONS · UNIVERSITAIRE & INTER-ÉTATS',
+    seasonBannerTitle: 'SAISONS · GÉNÉRAL, UNIVERSITAIRE & INTER-ÉTATS',
     seasonBannerSubtitle:
-      'Affronte les meilleurs joueurs, défends ton université ou ton pays et vise le palmarès officiel.',
+      'Affronte les meilleurs joueurs en format ouvert, universitaire ou inter-États et vise le palmarès officiel.',
     seasonBannerCta: 'Accéder aux Saisons',
+    aboutTitle: 'Que fait Striker Arena ?',
+    aboutSubtitle:
+      'Tout ce qu’il faut pour organiser, jouer et arbitrer des compétitions eFootball Mobile sérieuses, rapides et transparentes.',
+    aboutCards: [
+      {
+        title: 'Tournois sur mesure',
+        body: 'Lance en quelques clics un Championnat, une Élimination directe ou des Groupes + Phase finale (4 à 32 joueurs) avec affiches partageables sur WhatsApp.',
+      },
+      {
+        title: 'Saisons officielles multi-catégories',
+        body: 'Participe aux Saisons officielles (Général ouvert à tous, Universitaire ou Inter-États) avec calendrier automatique, classement complet et palmarès permanent.',
+      },
+      {
+        title: 'Ligue Amicale 1v1 (Elo)',
+        body: 'Défie librement n’importe quel joueur, progresse de la Division 10 à la Division 1 et consulte les classements par nationalité, ville ou université.',
+      },
+      {
+        title: 'Fair-play & Captures obligatoires',
+        body: 'Chaque score déclaré est accompagné d’une capture d’écran. Deux scores identiques valident immédiatement ; en cas de désaccord, l’arbitrage tranche sur preuve.',
+      },
+    ],
+    whatsappTitle: 'Communauté & Contacts WhatsApp',
+    whatsappSubtitle:
+      'Rejoins notre communauté WhatsApp pour trouver des adversaires, suivre les ouvertures de saisons et poser tes questions directement à l’organisation.',
+    whatsappGroupBtn: 'Rejoindre le groupe WhatsApp',
+    whatsappAdminBtn: 'Contacter l’organisation',
+    whatsappNumberLabel: 'Contact WhatsApp officiel',
+    whatsappCopyBtn: 'Copier le numéro',
+    whatsappCopied: 'Numéro copié !',
+    whatsappNote:
+      'Support rapide pour les inscriptions, la coordination des matchs et l’intégration des nouveaux joueurs.',
   },
   tournaments: {
     title: 'Tournois eFootball',
@@ -669,7 +702,7 @@ export const fr: TranslationDictionary = {
     squareBtn: 'Format Carré (1:1)',
     storyBtn: 'Format Story (9:16)',
     downloadPng: 'Télécharger l’image (.png)',
-    canvasHeader: 'EFOOT MANAGER',
+    canvasHeader: 'STRIKER ARENA',
     canvasSubheader: 'eFootball Mobile · {format} · En ligne',
     canvasStartDate: 'DATE DE DÉBUT',
     canvasSpotsLeft: 'PLACES RESTANTES',
@@ -744,9 +777,11 @@ export const fr: TranslationDictionary = {
       'Compétition universitaire officielle : défends ta ville et ton université au classement.',
     subtitleInterState:
       'Compétition inter-États officielle : défends les couleurs de ton pays au classement.',
+    subtitleOpen:
+      'Compétition officielle ouverte à tous les joueurs : chaque victoire rapporte des points au classement général.',
     publicShareBanner: 'Page publique Saison {n} · Partageable directement sur WhatsApp',
     whatsappShareText:
-      'Découvre la Saison {n} ({category}) sur eFoot Manager (classements, calendrier et palmarès) : {url}',
+      'Découvre la Saison {n} ({category}) sur Striker Arena (classements, calendrier et palmarès) : {url}',
     tabs: {
       standings: 'Classement',
       calendar: 'Calendrier & Litiges',
@@ -771,12 +806,16 @@ export const fr: TranslationDictionary = {
       'Ton université et ta ville apparaîtront au classement officiel universitaire.',
     registrationSubInterState:
       'Ton pays représentera tes couleurs au classement officiel inter-États.',
+    registrationSubOpen:
+      'Saison ouverte à tous les joueurs : aucune condition de pays ou d’université n’est requise.',
     cityLabel: 'Ville',
     cityPlaceholder: 'Ex. Abidjan, Dakar, Lyon...',
+    cityOptionalPlaceholder: 'Ville (optionnel)',
     universityLabel: 'Université / École',
     universityPlaceholder: 'Ex. Université de Cocody, UCAD...',
     countryLabel: 'Pays',
     countryPlaceholder: 'Choisir un pays...',
+    countryOptionalPlaceholder: 'Pays (optionnel)',
     pseudoLabel: 'Pseudo eFootball',
     teamLabel: 'Équipe / Club',
     joinSeasonBtn: 'Rejoindre la Saison {n}',
@@ -844,6 +883,7 @@ export const fr: TranslationDictionary = {
     profileCountryMissing:
       'Sélectionnez votre pays dans votre Profil avant de vous inscrire à cette saison inter-États.',
     editProfileBtn: 'Aller au Profil',
+    categoryUpdatedMsg: 'Catégorie de la saison mise à jour.',
   },
   friendlyLeague: {
     title: 'Ligue Amicale',
@@ -860,7 +900,7 @@ export const fr: TranslationDictionary = {
       history: 'Historique',
     },
     scopeTabs: {
-      nationalBenin: 'National (Bénin)',
+      national: 'National',
       city: 'Ville',
       university: 'Université',
     },
@@ -879,8 +919,9 @@ export const fr: TranslationDictionary = {
     locationSavedMsg: 'Profil Ligue Amicale enregistré.',
     adminEditLocationBtn: 'Modifier ville / université',
     adminEditLocationTitle: 'Modification Super Admin · Ville & Université',
-    nationalBeninHint:
-      'Seuls les joueurs ayant indiqué « Bénin » comme pays sur leur Profil apparaissent dans National (Bénin).',
+    nationalProfileHint:
+      'Classement national basé dynamiquement sur la nationalité (pays) renseignée dans le Profil de chaque joueur.',
+    allCountriesOption: 'Tous les pays',
     allCitiesOption: 'Toutes les villes',
     allUniversitiesOption: 'Toutes les universités',
     divisionLabel: 'Division {div}',

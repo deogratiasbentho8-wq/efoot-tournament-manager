@@ -430,7 +430,9 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   ) : (
-                    <span className="text-xs text-[#94A3B8]">eFoot Manager</span>
+                    <span className="text-xs text-[#94A3B8]">
+                      {t.common.brandTop} {t.common.brandBottom}
+                    </span>
                   )}
 
                   {isSuperAdmin && (

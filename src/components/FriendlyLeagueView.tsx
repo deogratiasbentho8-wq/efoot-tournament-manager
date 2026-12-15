@@ -41,6 +41,7 @@ import {
   type FriendlyLeagueBundle,
   type FriendlyRankingScope,
 } from '../lib/friendlyLeagueApi';
+import { getCountryLabel } from '../lib/countries';
 import {
   formatFriendlyCity,
   formatFriendlyUniversity,
@@ -49,7 +50,6 @@ import {
   FRIENDLY_UNIVERSITIES,
   getDivisionBadgeStyle,
   getFriendlyDivision,
-  isBeninCountry,
   NO_UNIVERSITY_VALUE,
 } from '../lib/friendlyLeagueData';
 import { sanitizeExternalHttpUrl } from '../lib/newsApi';
@@ -80,7 +80,9 @@ export function FriendlyLeagueView({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [mainTab, setMainTab] = useState<FriendlyMainTab>('rankings');
-  const [scopeTab, setScopeTab] = useState<FriendlyRankingScope>('national_benin');
+  const [scopeTab, setScopeTab] = useState<FriendlyRankingScope>('national');
+  const [countryFilter, setCountryFilter] = useState<string>('ALL');
+  const [countryFilterTouched, setCountryFilterTouched] = useState(false);
   const [cityFilter, setCityFilter] = useState<string>('ALL');
   const [universityFilter, setUniversityFilter] = useState<string>('ALL');
   const [historyFilter, setHistoryFilter] = useState<'mine' | 'all'>('mine');
@@ -171,16 +173,38 @@ export function FriendlyLeagueView({
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!countryFilterTouched && profile?.country?.trim()) {
+      setCountryFilter(profile.country.trim().toUpperCase());
+    }
+  }, [profile?.country, countryFilterTouched]);
+
+  const availableCountries = useMemo(() => {
+    const codes = new Set<string>();
+    if (profile?.country?.trim()) {
+      codes.add(profile.country.trim().toUpperCase());
+    }
+    bundle?.players.forEach((pl) => {
+      const code = profilesById.get(pl.user_id)?.country?.trim();
+      if (code) codes.add(code.toUpperCase());
+    });
+    return Array.from(codes).sort((a, b) =>
+      getCountryLabel(a, lang).localeCompare(getCountryLabel(b, lang), lang)
+    );
+  }, [bundle?.players, profilesById, profile?.country, lang]);
+
   const standings = useMemo(() => {
     if (!bundle) return [];
     const filterVal =
-      scopeTab === 'city'
+      scopeTab === 'national'
+        ? countryFilter
+        : scopeTab === 'city'
         ? cityFilter
         : scopeTab === 'university'
         ? universityFilter
         : 'ALL';
     return computeFriendlyStandings(bundle, scopeTab, filterVal);
-  }, [bundle, scopeTab, cityFilter, universityFilter]);
+  }, [bundle, scopeTab, countryFilter, cityFilter, universityFilter]);
 
   const allFriendlyOpponents = useMemo(() => {
     if (!bundle) return [];

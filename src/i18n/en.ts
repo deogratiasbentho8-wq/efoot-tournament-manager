@@ -2,8 +2,8 @@ import type { TranslationDictionary } from './types';
 
 export const en: TranslationDictionary = {
   common: {
-    brandTop: 'EFOOT',
-    brandBottom: 'MANAGER',
+    brandTop: 'STRIKER',
+    brandBottom: 'ARENA',
     back: 'Back',
     close: 'Close',
     cancel: 'Cancel',
@@ -77,6 +77,7 @@ export const en: TranslationDictionary = {
     university: 'University',
     inter_state: 'Inter-State',
     friendly: 'Friendly',
+    open: 'Open (All Players)',
     universityShort: 'Univ.',
     inter_stateShort: 'Inter-State',
     friendlyShort: 'Friendly',
@@ -224,10 +225,11 @@ export const en: TranslationDictionary = {
     descriptionSuffix: 'in the Supabase SQL Editor.',
   },
   home: {
-    badge: 'EFOOT MANAGER',
+    badge: 'STRIKER ARENA · EFOOTBALL ESPORTS',
     heroLine1: 'STEP INTO THE',
     heroHighlight: 'ARENA.',
-    subtitle: 'Create your eFootball tournaments, challenge friends and climb the rankings.',
+    subtitle:
+      'The competitive eFootball Mobile hub: launch custom tournaments, compete in official Seasons, and climb the 1v1 Friendly League.',
     viewTournaments: 'View tournaments',
     createTournament: 'Create tournament',
     ongoingTitle: 'Ongoing tournaments',
@@ -248,10 +250,41 @@ export const en: TranslationDictionary = {
     noNewsYet: 'No news available yet.',
     readSource: 'Official source',
     seasonBannerTag: 'OFFICIAL COMPETITIONS · SEASONS',
-    seasonBannerTitle: 'SEASONS · UNIVERSITY & INTER-STATE',
+    seasonBannerTitle: 'SEASONS · OPEN, UNIVERSITY & INTER-STATE',
     seasonBannerSubtitle:
-      'Face top players, represent your university or country, and claim the official Hall of Fame.',
+      'Compete across open, university, or inter-state formats and claim the official Hall of Fame.',
     seasonBannerCta: 'Explore Seasons',
+    aboutTitle: 'What does Striker Arena do?',
+    aboutSubtitle:
+      'Everything you need to organize, play, and referee fair, fast, and transparent eFootball Mobile competitions.',
+    aboutCards: [
+      {
+        title: 'Custom Tournaments',
+        body: 'Launch a League, Knockout bracket, or Groups + Knockout tournament (4 to 32 players) with shareable WhatsApp match cards.',
+      },
+      {
+        title: 'Multi-Category Official Seasons',
+        body: 'Compete in Official Seasons (Open to all, University, or Inter-State) featuring automated schedules, live tables, and Hall of Fame records.',
+      },
+      {
+        title: '1v1 Friendly League (Elo)',
+        body: 'Challenge any player anytime, climb from Division 10 to Division 1, and filter rankings by nationality, city, or university.',
+      },
+      {
+        title: 'Fair Play & Mandatory Proof',
+        body: 'Every score requires a match screenshot. Matching scores validate instantly; disputes are resolved fairly using submitted proof.',
+      },
+    ],
+    whatsappTitle: 'WhatsApp Community & Support',
+    whatsappSubtitle:
+      'Join our official WhatsApp community to find opponents fast, track upcoming season openings, and contact the organizers directly.',
+    whatsappGroupBtn: 'Join WhatsApp group',
+    whatsappAdminBtn: 'Message organizers',
+    whatsappNumberLabel: 'Official WhatsApp contact',
+    whatsappCopyBtn: 'Copy number',
+    whatsappCopied: 'Number copied!',
+    whatsappNote:
+      'Fast support for tournament sign-ups, match coordination, and welcoming new players.',
   },
   tournaments: {
     title: 'eFootball Tournaments',
@@ -662,7 +695,7 @@ export const en: TranslationDictionary = {
     squareBtn: 'Square (1:1)',
     storyBtn: 'Story (9:16)',
     downloadPng: 'Download image (.png)',
-    canvasHeader: 'EFOOT MANAGER',
+    canvasHeader: 'STRIKER ARENA',
     canvasSubheader: 'eFootball Mobile · {format} · Online',
     canvasStartDate: 'START DATE',
     canvasSpotsLeft: 'SPOTS LEFT',
@@ -736,9 +769,11 @@ export const en: TranslationDictionary = {
       'Official university championship: represent your city and university in the rankings.',
     subtitleInterState:
       'Official inter-state championship: represent your country colors in the rankings.',
+    subtitleOpen:
+      'Official open championship for all players: every match counts toward the overall standings.',
     publicShareBanner: 'Public Season {n} page · Ready to share on WhatsApp',
     whatsappShareText:
-      'Check out Season {n} ({category}) on eFoot Manager (rankings, schedule and hall of fame): {url}',
+      'Check out Season {n} ({category}) on Striker Arena (rankings, schedule and hall of fame): {url}',
     tabs: {
       standings: 'Standings',
       calendar: 'Schedule & Disputes',
@@ -763,12 +798,16 @@ export const en: TranslationDictionary = {
       'Your university and city will appear in the official university rankings.',
     registrationSubInterState:
       'Your country will represent your colors in the official inter-state rankings.',
+    registrationSubOpen:
+      'Open to all players: no country or university restriction required.',
     cityLabel: 'City',
     cityPlaceholder: 'e.g. London, Abidjan, Dakar...',
+    cityOptionalPlaceholder: 'City (optional)',
     universityLabel: 'University / School',
     universityPlaceholder: 'e.g. Imperial College, UCAD...',
     countryLabel: 'Country',
     countryPlaceholder: 'Select a country...',
+    countryOptionalPlaceholder: 'Country (optional)',
     pseudoLabel: 'eFootball username',
     teamLabel: 'Team / Club',
     joinSeasonBtn: 'Join Season {n}',
@@ -836,6 +875,7 @@ export const en: TranslationDictionary = {
     profileCountryMissing:
       'Please select your country in your Profile before joining this inter-state season.',
     editProfileBtn: 'Go to Profile',
+    categoryUpdatedMsg: 'Season category updated.',
   },
   friendlyLeague: {
     title: 'Friendly League',
@@ -852,7 +892,7 @@ export const en: TranslationDictionary = {
       history: 'History',
     },
     scopeTabs: {
-      nationalBenin: 'National (Benin)',
+      national: 'National',
       city: 'City',
       university: 'University',
     },
@@ -871,8 +911,9 @@ export const en: TranslationDictionary = {
     locationSavedMsg: 'Friendly League profile saved.',
     adminEditLocationBtn: 'Edit city / university',
     adminEditLocationTitle: 'Super Admin Edit · City & University',
-    nationalBeninHint:
-      'Only players who selected "Benin" as their country in Profile appear in National (Benin).',
+    nationalProfileHint:
+      'National standings filter dynamically by each player’s nationality (country) saved in their Profile.',
+    allCountriesOption: 'All countries',
     allCitiesOption: 'All cities',
     allUniversitiesOption: 'All universities',
     divisionLabel: 'Division {div}',

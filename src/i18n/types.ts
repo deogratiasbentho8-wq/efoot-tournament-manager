@@ -77,6 +77,7 @@ export interface TranslationDictionary {
     university: string;
     inter_state: string;
     friendly: string;
+    open: string;
     universityShort: string;
     inter_stateShort: string;
     friendlyShort: string;
@@ -239,6 +240,20 @@ export interface TranslationDictionary {
     seasonBannerTitle: string;
     seasonBannerSubtitle: string;
     seasonBannerCta: string;
+    aboutTitle: string;
+    aboutSubtitle: string;
+    aboutCards: {
+      title: string;
+      body: string;
+    }[];
+    whatsappTitle: string;
+    whatsappSubtitle: string;
+    whatsappGroupBtn: string;
+    whatsappAdminBtn: string;
+    whatsappNumberLabel: string;
+    whatsappCopyBtn: string;
+    whatsappCopied: string;
+    whatsappNote: string;
   };
   tournaments: {
     title: string;
@@ -676,6 +691,7 @@ export interface TranslationDictionary {
     badge: string;
     subtitleUniversity: string;
     subtitleInterState: string;
+    subtitleOpen: string;
     publicShareBanner: string;
     whatsappShareText: string;
     tabs: {
@@ -700,12 +716,15 @@ export interface TranslationDictionary {
     registrationTitle: string;
     registrationSubUniversity: string;
     registrationSubInterState: string;
+    registrationSubOpen: string;
     cityLabel: string;
     cityPlaceholder: string;
+    cityOptionalPlaceholder: string;
     universityLabel: string;
     universityPlaceholder: string;
     countryLabel: string;
     countryPlaceholder: string;
+    countryOptionalPlaceholder: string;
     pseudoLabel: string;
     teamLabel: string;
     joinSeasonBtn: string;
@@ -768,6 +787,7 @@ export interface TranslationDictionary {
     profileUniversityMissing: string;
     profileCountryMissing: string;
     editProfileBtn: string;
+    categoryUpdatedMsg: string;
   };
   friendlyLeague: {
     title: string;
@@ -781,7 +801,7 @@ export interface TranslationDictionary {
       history: string;
     };
     scopeTabs: {
-      nationalBenin: string;
+      national: string;
       city: string;
       university: string;
     };
@@ -798,7 +818,8 @@ export interface TranslationDictionary {
     locationSavedMsg: string;
     adminEditLocationBtn: string;
     adminEditLocationTitle: string;
-    nationalBeninHint: string;
+    nationalProfileHint: string;
+    allCountriesOption: string;
     allCitiesOption: string;
     allUniversitiesOption: string;
     divisionLabel: string;

@@ -54,28 +54,68 @@ export async function updateMyProfile(
   extra?: { city?: string; university?: string; country?: string }
 ): Promise<Profile> {
   const client = requireClient();
-  const payload: Record<string, unknown> = {
-    id: userId,
-    pseudo: pseudo.trim(),
+  const cleanPseudo = pseudo.trim();
+  if (cleanPseudo.length < 2) {
+    throw new Error('Le pseudo doit contenir au moins 2 caractères.');
+  }
+
+  const patch: Record<string, unknown> = {
+    pseudo: cleanPseudo,
   };
   if (extra && extra.city !== undefined) {
-    payload.city = extra.city.trim() || null;
+    patch.city = extra.city.trim() || null;
   }
   if (extra && extra.university !== undefined) {
-    payload.university = extra.university.trim() || null;
+    patch.university = extra.university.trim() || null;
   }
   if (extra && extra.country !== undefined) {
-    payload.country = extra.country.trim() || null;
+    patch.country = extra.country.trim() || null;
   }
 
-  const { data, error } = await client
-    .from('profiles')
-    .upsert(payload, { onConflict: 'id' })
-    .select()
-    .single();
+  const writeFields = async (fields: Record<string, unknown>): Promise<Profile> => {
+    const { data: updated, error: updateErr } = await client
+      .from('profiles')
+      .update(fields)
+      .eq('id', userId)
+      .select()
+      .maybeSingle();
 
-  if (error) throw error;
-  return data as Profile;
+    if (updateErr) throw updateErr;
+    if (updated) return updated as Profile;
+
+    const { data: inserted, error: insertErr } = await client
+      .from('profiles')
+      .insert({ id: userId, ...fields })
+      .select()
+      .single();
+
+    if (insertErr) throw insertErr;
+    return inserted as Profile;
+  };
+
+  try {
+    return await writeFields(patch);
+  } catch (err) {
+    const msg =
+      err && typeof err === 'object' && 'message' in err ? String(err.message) : '';
+    const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+    const isMissingColumn =
+      code === 'PGRST204' ||
+      code === '42703' ||
+      /column .* of 'profiles'|does not exist/i.test(msg);
+
+    if (isMissingColumn) {
+      const reduced = { ...patch };
+      if (/country/i.test(msg)) delete reduced.country;
+      if (/city/i.test(msg)) delete reduced.city;
+      if (/university/i.test(msg)) delete reduced.university;
+      if (Object.keys(reduced).length < Object.keys(patch).length) {
+        return await writeFields(reduced);
+      }
+      return await writeFields({ pseudo: cleanPseudo });
+    }
+    throw err;
+  }
 }
 
 export async function banUserProfile(profileId: string, reason: string): Promise<void> {

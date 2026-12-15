@@ -207,10 +207,15 @@ export function SpaceArenaCanvas() {
       aria-hidden="true"
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none bg-[#030614]"
     >
-      {/* Halos bleus discrets et touches de violet */}
-      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[92vw] max-w-[980px] h-[520px] rounded-full opacity-55 bg-[radial-gradient(circle,rgba(29,78,216,0.26)_0%,rgba(124,58,237,0.12)_48%,transparent_74%)]" />
-      <div className="absolute -bottom-40 -right-[10%] w-[70vw] max-w-[680px] h-[440px] rounded-full opacity-45 bg-[radial-gradient(circle,rgba(139,92,246,0.16)_0%,rgba(30,58,138,0.12)_52%,transparent_74%)]" />
-      <canvas ref={canvasRef} className="block w-full h-full" />
+      {/* Grille tactique subtile en mouvement continu */}
+      <div className="arena-moving-grid absolute -inset-[64px] opacity-35" />
+
+      {/* Orbes lumineux dynamiques en mouvement */}
+      <div className="arena-orb arena-orb-primary" />
+      <div className="arena-orb arena-orb-secondary" />
+      <div className="arena-orb arena-orb-gold" />
+
+      <canvas ref={canvasRef} className="relative z-[1] block w-full h-full" />
     </div>
   );
 }

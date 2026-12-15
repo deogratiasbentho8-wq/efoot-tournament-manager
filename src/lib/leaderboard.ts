@@ -33,7 +33,14 @@ export function getTournamentCategory(
 }
 
 export function getSeasonCategory(season: Pick<Season, 'competition_category'>): SeasonCategory {
-  return season.competition_category === 'inter_state' ? 'inter_state' : 'university';
+  if (
+    season.competition_category === 'inter_state' ||
+    season.competition_category === 'university' ||
+    season.competition_category === 'open'
+  ) {
+    return season.competition_category;
+  }
+  return 'university';
 }
 
 export interface OrganizationStanding {
@@ -415,7 +422,7 @@ export function computeGlobalLeaderboard(
       max_players: season.max_players,
       created_by: season.created_by ?? '',
       created_at: season.started_at || season.created_at || new Date().toISOString(),
-      competition_category: sCategory,
+      competition_category: sCategory === 'open' ? undefined : sCategory,
       is_official: true,
     };
 
@@ -771,7 +778,7 @@ export function computeOrganizationRankings(
     seasonPlayers?: SeasonPlayer[];
     seasonMatches?: SeasonMatch[];
   },
-  category: SeasonCategory
+  category: 'university' | 'inter_state'
 ): OrganizationStanding[] {
   const {
     profiles,

@@ -239,6 +239,116 @@
   pointer-events: none;
 }
 
+/* Boutons dynamiques : agrandissement fluide au survol du curseur */
+button:not(:disabled):not(.no-scale),
+.btn-dynamic {
+  transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  button:not(:disabled):not(.no-scale):hover,
+  .btn-dynamic:hover {
+    transform: scale(1.045);
+  }
+  button.card-dynamic:not(:disabled):hover,
+  .card-dynamic:hover {
+    transform: translateY(-2px) scale(1.018);
+  }
+}
+
+button:not(:disabled):not(.no-scale):active,
+.btn-dynamic:active {
+  transform: scale(0.96);
+}
+
+/* Fond dynamique en mouvement continu */
+@keyframes gridScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(48px, 48px, 0);
+  }
+}
+
+@keyframes orbDriftPrimary {
+  0%, 100% {
+    transform: translate3d(-8%, -6%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10%, 8%, 0) scale(1.12);
+  }
+}
+
+@keyframes orbDriftSecondary {
+  0%, 100% {
+    transform: translate3d(8%, 6%, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-12%, -10%, 0) scale(0.95);
+  }
+}
+
+@keyframes orbDriftGold {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(12%, -8%, 0) scale(1.15);
+    opacity: 0.42;
+  }
+}
+
+.arena-moving-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 85, 247, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: gridScroll 12s linear infinite;
+  will-change: transform;
+}
+
+.arena-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(42px);
+  will-change: transform, opacity;
+}
+
+.arena-orb-primary {
+  top: -14%;
+  left: 15%;
+  width: 65vw;
+  max-width: 780px;
+  height: 460px;
+  background: radial-gradient(circle, rgba(29, 78, 216, 0.34) 0%, rgba(124, 58, 237, 0.16) 50%, transparent 74%);
+  animation: orbDriftPrimary 16s ease-in-out infinite;
+}
+
+.arena-orb-secondary {
+  bottom: -16%;
+  right: -6%;
+  width: 60vw;
+  max-width: 660px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.24) 0%, rgba(30, 58, 138, 0.14) 55%, transparent 76%);
+  animation: orbDriftSecondary 19s ease-in-out infinite;
+}
+
+.arena-orb-gold {
+  top: 38%;
+  left: -10%;
+  width: 42vw;
+  max-width: 440px;
+  height: 320px;
+  background: radial-gradient(circle, rgba(255, 230, 0, 0.14) 0%, rgba(56, 189, 248, 0.08) 55%, transparent 76%);
+  animation: orbDriftGold 14s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-enter,
   .arena-hero-pan,
@@ -249,7 +359,11 @@
   .tactical-node-drift,
   .tactical-node-drift-alt,
   .ball-float-spin,
-  .hud-btn-primary::after {
+  .hud-btn-primary::after,
+  .arena-moving-grid,
+  .arena-orb-primary,
+  .arena-orb-secondary,
+  .arena-orb-gold {
     animation: none !important;
   }
   .ball-motion-group {

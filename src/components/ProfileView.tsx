@@ -7,8 +7,11 @@ import { getSortedCountries } from '../lib/countries';
 import {
   formatFriendlyCity,
   formatFriendlyUniversity,
+  FRIENDLY_CITIES,
+  FRIENDLY_UNIVERSITIES,
   getDivisionBadgeStyle,
   getFriendlyDivision,
+  NO_UNIVERSITY_VALUE,
 } from '../lib/friendlyLeagueData';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
 import { updateMyProfile, type UserMatchItem } from '../lib/tournamentApi';
@@ -37,7 +40,9 @@ export function ProfileView({
 }: ProfileViewProps) {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const { lang, t } = useTranslation();
-  const [pseudo, setPseudo] = useState(profile?.pseudo ?? '');
+  const [pseudo, setPseudo] = useState(
+    profile?.pseudo ?? (user?.user_metadata?.pseudo as string | undefined) ?? ''
+  );
   const [country, setCountry] = useState(profile?.country ?? '');
   const [city, setCity] = useState(profile?.city ?? '');
   const [university, setUniversity] = useState(profile?.university ?? '');
@@ -46,11 +51,18 @@ export function ProfileView({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setPseudo(profile?.pseudo ?? '');
-    setCountry(profile?.country ?? '');
-    setCity(profile?.city ?? '');
-    setUniversity(profile?.university ?? '');
-  }, [profile]);
+    if (profile) {
+      setPseudo(profile.pseudo ?? '');
+      setCountry(profile.country ?? '');
+      setCity(profile.city ?? '');
+      setUniversity(profile.university ?? '');
+    } else if (user && !pseudo) {
+      const metaPseudo = user.user_metadata?.pseudo;
+      if (typeof metaPseudo === 'string' && metaPseudo.trim()) {
+        setPseudo(metaPseudo.trim());
+      }
+    }
+  }, [profile, user]);
 
   const sortedCountries = getSortedCountries(lang);
 
@@ -358,11 +370,17 @@ export function ProfileView({
             <input
               id="profile-city"
               type="text"
+              list="profile-city-suggestions"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder={t.profile.cityPlaceholder}
               className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
+            <datalist id="profile-city-suggestions">
+              {FRIENDLY_CITIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label htmlFor="profile-university" className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
@@ -371,11 +389,17 @@ export function ProfileView({
             <input
               id="profile-university"
               type="text"
+              list="profile-university-suggestions"
               value={university}
               onChange={(e) => setUniversity(e.target.value)}
               placeholder={t.profile.universityPlaceholder}
               className="w-full min-h-[48px] px-4 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
             />
+            <datalist id="profile-university-suggestions">
+              {FRIENDLY_UNIVERSITIES.filter((u) => u !== NO_UNIVERSITY_VALUE).map((u) => (
+                <option key={u} value={u} />
+              ))}
+            </datalist>
           </div>
         </div>
 

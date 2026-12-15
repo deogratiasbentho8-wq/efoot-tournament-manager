@@ -85,6 +85,12 @@ export function translateErrorMessage(
   if (raw.includes('Seul le super administrateur peut')) {
     return t.errors.superAdminOnlyOfficial;
   }
+  if (raw.includes('row-level security') || raw.includes('42501')) {
+    return t.errors.updateProfileFailed;
+  }
+  if (raw.includes('schema cache') || raw.includes('PGRST204')) {
+    return t.errors.updateProfileFailed;
+  }
   return raw;
 }
 

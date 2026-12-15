@@ -16,7 +16,7 @@ export type FormResult = 'V' | 'N' | 'D';
 export type NewsCategory = 'update' | 'new_players' | 'event' | 'maintenance';
 export type SeasonStatus = 'registration' | 'ongoing' | 'finished';
 export type CompetitionCategory = 'university' | 'inter_state' | 'friendly';
-export type SeasonCategory = 'university' | 'inter_state';
+export type SeasonCategory = 'university' | 'inter_state' | 'open';
 
 export interface Profile {
   id: string;
