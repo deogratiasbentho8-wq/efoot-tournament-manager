@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { formatTournamentDate } from '../lib/formatters';
@@ -53,6 +54,7 @@ import {
   getFriendlyDivision,
   NO_UNIVERSITY_VALUE,
 } from '../lib/friendlyLeagueData';
+import { getProfileGamePseudo, getRecordGame } from '../lib/games';
 import { sanitizeExternalHttpUrl } from '../lib/newsApi';
 import type { FriendlyLeagueMatch, FriendlyLeaguePlayer, Profile } from '../types/database';
 import { ChatPanel } from './ChatPanel';
@@ -73,6 +75,7 @@ export function FriendlyLeagueView({
   onDataChanged,
 }: FriendlyLeagueViewProps) {
   const { user, profile } = useAuth();
+  const { selectedGame } = useSelectedGame();
   const { lang, t } = useTranslation();
   const isSuperAdmin = isSuperAdminEmail(user?.email);
 
@@ -143,21 +146,49 @@ export function FriendlyLeagueView({
     return map;
   }, [bundle]);
 
+  const scopedPlayers = useMemo(
+    () => (bundle?.players ?? []).filter((p) => getRecordGame(p) === selectedGame),
+    [bundle, selectedGame]
+  );
+
+  const scopedMatches = useMemo(
+    () => (bundle?.matches ?? []).filter((m) => getRecordGame(m) === selectedGame),
+    [bundle, selectedGame]
+  );
+
   const friendlyPlayersById = useMemo(() => {
     const map = new Map<string, FriendlyLeaguePlayer>();
-    bundle?.players.forEach((p) => map.set(p.user_id, p));
+    scopedPlayers.forEach((p) => map.set(p.user_id, p));
     return map;
-  }, [bundle]);
+  }, [scopedPlayers]);
 
   const myFriendlyPlayer = useMemo(() => {
     if (!user) return null;
     return friendlyPlayersById.get(user.id) ?? null;
   }, [friendlyPlayersById, user]);
 
+  const anyGameLocationPlayer = useMemo(() => {
+    if (!user || !bundle) return null;
+    return bundle.players.find((p) => p.user_id === user.id) ?? null;
+  }, [bundle, user]);
+
+  const isLocationLocked = useMemo(
+    () =>
+      Boolean(
+        user && bundle?.players.some((p) => p.user_id === user.id && p.matches_played > 0)
+      ),
+    [bundle, user]
+  );
+
   useEffect(() => {
-    if (myFriendlyPlayer) {
-      setCityInput(myFriendlyPlayer.city);
-      setUniversityInput(myFriendlyPlayer.university);
+    setSelectedOpponentId('');
+  }, [selectedGame]);
+
+  useEffect(() => {
+    const sourcePlayer = myFriendlyPlayer ?? anyGameLocationPlayer;
+    if (sourcePlayer) {
+      setCityInput(sourcePlayer.city);
+      setUniversityInput(sourcePlayer.university);
     } else if (profile) {
       const matchedCity = FRIENDLY_CITIES.find(
         (c) => c.toLowerCase() === (profile.city ?? '').trim().toLowerCase()
@@ -168,7 +199,7 @@ export function FriendlyLeagueView({
       setCityInput(matchedCity ?? '');
       setUniversityInput(matchedUni ?? NO_UNIVERSITY_VALUE);
     }
-  }, [myFriendlyPlayer, profile]);
+  }, [myFriendlyPlayer, anyGameLocationPlayer, profile]);
 
   useEffect(() => {
     if (!user) {
@@ -187,14 +218,14 @@ export function FriendlyLeagueView({
     if (profile?.country?.trim()) {
       codes.add(profile.country.trim().toUpperCase());
     }
-    bundle?.players.forEach((pl) => {
+    scopedPlayers.forEach((pl) => {
       const code = profilesById.get(pl.user_id)?.country?.trim();
       if (code) codes.add(code.toUpperCase());
     });
     return Array.from(codes).sort((a, b) =>
       getCountryLabel(a, lang).localeCompare(getCountryLabel(b, lang), lang)
     );
-  }, [bundle?.players, profilesById, profile?.country, lang]);
+  }, [scopedPlayers, profilesById, profile?.country, lang]);
 
   const standings = useMemo(() => {
     if (!bundle) return [];
@@ -206,45 +237,45 @@ export function FriendlyLeagueView({
         : scopeTab === 'university'
         ? universityFilter
         : 'ALL';
-    return computeFriendlyStandings(bundle, scopeTab, filterVal);
-  }, [bundle, scopeTab, countryFilter, cityFilter, universityFilter]);
+    return computeFriendlyStandings(bundle, scopeTab, filterVal, selectedGame);
+  }, [bundle, scopeTab, countryFilter, cityFilter, universityFilter, selectedGame]);
 
   const allFriendlyOpponents = useMemo(() => {
     if (!bundle) return [];
-    return computeFriendlyStandings(bundle, 'city', 'ALL').filter(
+    return computeFriendlyStandings(bundle, 'city', 'ALL', selectedGame).filter(
       (entry) => entry.player.user_id !== user?.id
     );
-  }, [bundle, user]);
+  }, [bundle, user, selectedGame]);
 
   const receivedChallenges = useMemo(() => {
-    if (!bundle || !user) return [];
-    return bundle.matches.filter(
+    if (!user) return [];
+    return scopedMatches.filter(
       (m) => m.status === 'pending_acceptance' && m.challenged_id === user.id
     );
-  }, [bundle, user]);
+  }, [scopedMatches, user]);
 
   const sentChallenges = useMemo(() => {
-    if (!bundle || !user) return [];
-    return bundle.matches.filter(
+    if (!user) return [];
+    return scopedMatches.filter(
       (m) => m.status === 'pending_acceptance' && m.challenger_id === user.id
     );
-  }, [bundle, user]);
+  }, [scopedMatches, user]);
 
   const ongoingMatches = useMemo(() => {
-    if (!bundle || !user) return [];
-    return bundle.matches.filter(
+    if (!user) return [];
+    return scopedMatches.filter(
       (m) =>
         (m.challenger_id === user.id || m.challenged_id === user.id) &&
         (m.status === 'accepted' ||
           m.status === 'pending_confirmation' ||
           m.status === 'disputed')
     );
-  }, [bundle, user]);
+  }, [scopedMatches, user]);
 
   const disputedAdminQueue = useMemo(() => {
-    if (!bundle || !isSuperAdmin) return [];
-    return bundle.matches.filter((m) => m.status === 'disputed');
-  }, [bundle, isSuperAdmin]);
+    if (!isSuperAdmin) return [];
+    return scopedMatches.filter((m) => m.status === 'disputed');
+  }, [scopedMatches, isSuperAdmin]);
 
   const challengesBadgeCount = useMemo(() => {
     if (!user) return 0;
@@ -257,13 +288,12 @@ export function FriendlyLeagueView({
   }, [user, ongoingMatches, receivedChallenges.length, isSuperAdmin, disputedAdminQueue.length]);
 
   const finishedMatches = useMemo(() => {
-    if (!bundle) return [];
-    const list = bundle.matches.filter((m) => m.status === 'finished');
+    const list = scopedMatches.filter((m) => m.status === 'finished');
     if (historyFilter === 'mine' && user) {
       return list.filter((m) => m.challenger_id === user.id || m.challenged_id === user.id);
     }
     return list;
-  }, [bundle, historyFilter, user]);
+  }, [scopedMatches, historyFilter, user]);
 
   const refreshAll = async () => {
     await loadData();
@@ -286,6 +316,7 @@ export function FriendlyLeagueView({
     try {
       await saveMyFriendlyLocation({
         userId: user.id,
+        game: selectedGame,
         city: cityInput,
         university: universityInput || NO_UNIVERSITY_VALUE,
         alreadyRegistered: Boolean(myFriendlyPlayer),
@@ -305,7 +336,7 @@ export function FriendlyLeagueView({
       return;
     }
     if (!myFriendlyPlayer) {
-      setError(t.friendlyLeague.setupFirstNotice);
+      setError(interpolate(t.errors.friendlySetupRequiredGame, { game: t.games[selectedGame] }));
       return;
     }
     setChallengingId(targetUserId);
@@ -315,6 +346,7 @@ export function FriendlyLeagueView({
       await createFriendlyChallenge({
         challengerId: user.id,
         challengedId: targetUserId,
+        game: selectedGame,
       });
       await refreshAll();
       setSelectedOpponentId('');
@@ -498,7 +530,8 @@ export function FriendlyLeagueView({
   };
 
   const getPlayerName = (userId: string): string => {
-    return profilesById.get(userId)?.pseudo ?? t.matches.table.player;
+    const prof = profilesById.get(userId);
+    return getProfileGamePseudo(prof, selectedGame) || prof?.pseudo || t.matches.table.player;
   };
 
   const getPlayerAvatar = (userId: string): string | null => {
@@ -548,7 +581,6 @@ export function FriendlyLeagueView({
     );
   }
 
-  const isLocationLocked = Boolean(myFriendlyPlayer && myFriendlyPlayer.matches_played > 0);
   const myDivision = myFriendlyPlayer ? getFriendlyDivision(myFriendlyPlayer.elo_rating) : 10;
 
   return (
@@ -560,9 +592,12 @@ export function FriendlyLeagueView({
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#FFE600]">
               <Swords className="w-4 h-4" />
               <span>{t.friendlyLeague.badge}</span>
+              <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[11px] font-bold text-white uppercase">
+                {t.games[selectedGame]}
+              </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white uppercase tracking-wide">
-              {t.friendlyLeague.title}
+              {t.friendlyLeague.title} · {t.games.short[selectedGame]}
             </h1>
             <p className="text-sm text-[#B8C4E0] max-w-2xl">{t.friendlyLeague.subtitle}</p>
             <p className="text-xs text-[#94A3B8]">{t.friendlyLeague.eloRulesLine}</p>
@@ -656,13 +691,13 @@ export function FriendlyLeagueView({
               <h2 className="text-sm sm:text-base font-bold text-white">
                 {isLocationLocked && !isSuperAdmin
                   ? t.friendlyLeague.lockedCardTitle
-                  : t.friendlyLeague.setupCardTitle}
+                  : interpolate(t.friendlyLeague.setupCardTitleGame, { game: t.games[selectedGame] })}
               </h2>
             </div>
-            {myFriendlyPlayer && (
+            {(myFriendlyPlayer ?? anyGameLocationPlayer) && (
               <span className="text-xs text-[#94A3B8]">
-                {formatFriendlyCity(myFriendlyPlayer.city, lang)} ·{' '}
-                {formatFriendlyUniversity(myFriendlyPlayer.university, lang)}
+                {formatFriendlyCity((myFriendlyPlayer ?? anyGameLocationPlayer)!.city, lang)} ·{' '}
+                {formatFriendlyUniversity((myFriendlyPlayer ?? anyGameLocationPlayer)!.university, lang)}
               </span>
             )}
           </div>
@@ -670,7 +705,7 @@ export function FriendlyLeagueView({
           <p className="text-xs text-[#B8C4E0]">
             {isLocationLocked && !isSuperAdmin
               ? t.friendlyLeague.lockedCardDesc
-              : t.friendlyLeague.setupCardDesc}
+              : t.friendlyLeague.setupSharedLocationHint}
           </p>
 
           {(!isLocationLocked || isSuperAdmin) && (
@@ -887,7 +922,12 @@ export function FriendlyLeagueView({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#94A3B8]">
-            <span>{t.friendlyLeague.anyPlayerAllowedHint}</span>
+            <span>
+              {t.friendlyLeague.anyPlayerAllowedHint} ·{' '}
+              {interpolate(t.friendlyLeague.sameGameChallengeHint, {
+                game: t.games[selectedGame],
+              })}
+            </span>
             {scopeTab === 'national' && (
               <span className="text-[#CBD5E1]">{t.friendlyLeague.nationalProfileHint}</span>
             )}
@@ -927,7 +967,7 @@ export function FriendlyLeagueView({
                       const pairStats =
                         user && !isMe
                           ? getPairDailyMatchCount(
-                              bundle?.matches ?? [],
+                              scopedMatches,
                               user.id,
                               entry.player.user_id
                             )
@@ -1046,7 +1086,7 @@ export function FriendlyLeagueView({
                   const pairStats =
                     user && !isMe
                       ? getPairDailyMatchCount(
-                          bundle?.matches ?? [],
+                          scopedMatches,
                           user.id,
                           entry.player.user_id
                         )
@@ -1190,7 +1230,9 @@ export function FriendlyLeagueView({
                     <span>{t.friendlyLeague.newChallengeTitle}</span>
                   </h2>
                   <span className="text-xs text-[#94A3B8]">
-                    {t.friendlyLeague.anyPlayerAllowedHint}
+                    {interpolate(t.friendlyLeague.sameGameChallengeHint, {
+                      game: t.games[selectedGame],
+                    })}
                   </span>
                 </div>
 
@@ -1206,7 +1248,7 @@ export function FriendlyLeagueView({
                     </option>
                     {allFriendlyOpponents.map((entry) => {
                       const pairStats = getPairDailyMatchCount(
-                        bundle?.matches ?? [],
+                        scopedMatches,
                         user.id,
                         entry.player.user_id
                       );

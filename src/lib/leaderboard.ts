@@ -1,6 +1,7 @@
 import { getDictionary } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/types';
 import { formatMatchRoundLabel } from './formatters';
+import { getRecordGame, type GameId } from './games';
 import {
   computeGroupRankings,
   computeSeasonPlayerStandings,
@@ -316,7 +317,8 @@ export function computeGlobalLeaderboard(
     seasonMatches?: SeasonMatch[];
   },
   lang: Language = 'fr',
-  categoryFilter: 'all' | CompetitionCategory = 'all'
+  categoryFilter: 'all' | CompetitionCategory = 'all',
+  gameFilter?: GameId
 ): GlobalPlayerStats[] {
   const {
     profiles,
@@ -335,10 +337,14 @@ export function computeGlobalLeaderboard(
   const playersById = new Map<string, Player>();
   players.forEach((p) => playersById.set(p.id, p));
 
+  const gameScopedTournaments = gameFilter
+    ? tournaments.filter((t) => getRecordGame(t) === gameFilter)
+    : tournaments;
+
   const filteredTournaments =
     categoryFilter === 'all'
-      ? tournaments
-      : tournaments.filter((t) => getTournamentCategory(t) === categoryFilter);
+      ? gameScopedTournaments
+      : gameScopedTournaments.filter((t) => getTournamentCategory(t) === categoryFilter);
 
   const tournamentsMap = new Map<string, Tournament>();
   const maxKoRoundByTournament = new Map<string, number>();
@@ -363,11 +369,14 @@ export function computeGlobalLeaderboard(
     }
   });
 
-  // Saisons officielles (toutes les éditions correspondant au filtre)
+  // Saisons officielles (toutes les éditions correspondant au jeu et au filtre)
+  const gameScopedSeasons = gameFilter
+    ? seasons.filter((s) => getRecordGame(s) === gameFilter)
+    : seasons;
   const officialSeasons =
     categoryFilter === 'friendly'
       ? []
-      : seasons.filter((s) => {
+      : gameScopedSeasons.filter((s) => {
           if (categoryFilter === 'all') return true;
           return getSeasonCategory(s) === categoryFilter;
         });
@@ -413,6 +422,7 @@ export function computeGlobalLeaderboard(
       id: `season-${season.id}`,
       name: season.title || `${dict.season.title} ${season.season_number}`,
       format: 'league',
+      game: getRecordGame(season),
       status:
         season.status === 'finished'
           ? 'finished'
@@ -778,7 +788,8 @@ export function computeOrganizationRankings(
     seasonPlayers?: SeasonPlayer[];
     seasonMatches?: SeasonMatch[];
   },
-  category: 'university' | 'inter_state'
+  category: 'university' | 'inter_state',
+  gameFilter?: GameId
 ): OrganizationStanding[] {
   const {
     profiles,
@@ -844,8 +855,10 @@ export function computeOrganizationRankings(
     return prof?.country?.trim() || fallbackName?.trim() || null;
   };
 
-  // 1. Tournois officiels de cette catégorie
-  const catTournaments = tournaments.filter((t) => getTournamentCategory(t) === category);
+  // 1. Tournois officiels de cette catégorie (filtrés par jeu)
+  const catTournaments = tournaments.filter(
+    (t) => getTournamentCategory(t) === category && (!gameFilter || getRecordGame(t) === gameFilter)
+  );
   const catTournamentsById = new Map(catTournaments.map((t) => [t.id, t]));
 
   catTournaments.forEach((t) => {
@@ -912,8 +925,10 @@ export function computeOrganizationRankings(
     }
   });
 
-  // 2. Saisons officielles de cette catégorie
-  const catSeasons = seasons.filter((s) => getSeasonCategory(s) === category);
+  // 2. Saisons officielles de cette catégorie (filtrées par jeu)
+  const catSeasons = seasons.filter(
+    (s) => getSeasonCategory(s) === category && (!gameFilter || getRecordGame(s) === gameFilter)
+  );
   const catSeasonsById = new Map(catSeasons.map((s) => [s.id, s]));
 
   catSeasons.forEach((s) => {

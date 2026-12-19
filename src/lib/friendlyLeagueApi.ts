@@ -1,3 +1,4 @@
+import { DEFAULT_GAME, getProfileGamePseudo, getRecordGame, type GameId } from './games';
 import { supabase } from './supabase';
 import {
   getFriendlyDivision,
@@ -87,11 +88,14 @@ export async function fetchFriendlyLeagueBundle(): Promise<FriendlyLeagueBundle>
 
 export async function saveMyFriendlyLocation(input: {
   userId: string;
+  game?: GameId;
   city: string;
   university: string;
   alreadyRegistered: boolean;
 }): Promise<FriendlyLeaguePlayer> {
   const client = requireSupabase();
+  const game: GameId = input.game ?? DEFAULT_GAME;
+
   if (input.alreadyRegistered) {
     const { data, error } = await client
       .from('friendly_league_players')
@@ -100,24 +104,61 @@ export async function saveMyFriendlyLocation(input: {
         university: input.university,
       })
       .eq('user_id', input.userId)
+      .eq('game', game)
       .select()
-      .single();
+      .maybeSingle();
 
-    if (error) throw error;
-    return data as FriendlyLeaguePlayer;
+    if (error) {
+      const msg = error.message ?? '';
+      if (
+        (error.code === 'PGRST204' || error.code === '42703' || /column .*game/i.test(msg)) &&
+        game === 'efootball'
+      ) {
+        const { data: legacyData, error: legacyErr } = await client
+          .from('friendly_league_players')
+          .update({ city: input.city, university: input.university })
+          .eq('user_id', input.userId)
+          .select()
+          .single();
+        if (legacyErr) throw legacyErr;
+        return legacyData as FriendlyLeaguePlayer;
+      }
+      throw error;
+    }
+    if (data) return data as FriendlyLeaguePlayer;
   }
 
   const { data, error } = await client
     .from('friendly_league_players')
     .insert({
       user_id: input.userId,
+      game,
       city: input.city,
       university: input.university,
     })
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const msg = error.message ?? '';
+    if (
+      (error.code === 'PGRST204' || error.code === '42703' || /column .*game/i.test(msg)) &&
+      game === 'efootball'
+    ) {
+      const { data: legacyData, error: legacyErr } = await client
+        .from('friendly_league_players')
+        .insert({
+          user_id: input.userId,
+          city: input.city,
+          university: input.university,
+        })
+        .select()
+        .single();
+      if (legacyErr) throw legacyErr;
+      return legacyData as FriendlyLeaguePlayer;
+    }
+    throw error;
+  }
   return data as FriendlyLeaguePlayer;
 }
 
@@ -134,28 +175,52 @@ export async function adminUpdateFriendlyLocation(input: {
       university: input.university,
     })
     .eq('user_id', input.targetUserId)
-    .select()
-    .single();
+    .select();
 
   if (error) throw error;
-  return data as FriendlyLeaguePlayer;
+  if (!data || data.length === 0) {
+    throw new Error('Profil Ligue Amicale introuvable pour ce joueur.');
+  }
+  return data[0] as FriendlyLeaguePlayer;
 }
 
 export async function createFriendlyChallenge(input: {
   challengerId: string;
   challengedId: string;
+  game?: GameId;
 }): Promise<FriendlyLeagueMatch> {
   const client = requireSupabase();
+  const game: GameId = input.game ?? DEFAULT_GAME;
+
   const { data, error } = await client
     .from('friendly_league_matches')
     .insert({
       challenger_id: input.challengerId,
       challenged_id: input.challengedId,
+      game,
     })
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const msg = error.message ?? '';
+    if (
+      (error.code === 'PGRST204' || error.code === '42703' || /column .*game/i.test(msg)) &&
+      game === 'efootball'
+    ) {
+      const { data: legacyData, error: legacyErr } = await client
+        .from('friendly_league_matches')
+        .insert({
+          challenger_id: input.challengerId,
+          challenged_id: input.challengedId,
+        })
+        .select()
+        .single();
+      if (legacyErr) throw legacyErr;
+      return legacyData as FriendlyLeagueMatch;
+    }
+    throw error;
+  }
   return data as FriendlyLeagueMatch;
 }
 
@@ -353,13 +418,17 @@ export type FriendlyRankingScope = 'national' | 'city' | 'university';
 export function computeFriendlyStandings(
   bundle: FriendlyLeagueBundle,
   scope: FriendlyRankingScope,
-  selectedValue = 'ALL'
+  selectedValue = 'ALL',
+  gameFilter: GameId = DEFAULT_GAME
 ): FriendlyStandingEntry[] {
   const profilesById = new Map<string, Profile>(bundle.profiles.map((p) => [p.id, p]));
 
-  // Recent form (last 5 finished matches in Friendly League, chronological -> latest)
+  const scopedPlayers = bundle.players.filter((p) => getRecordGame(p) === gameFilter);
+  const scopedMatches = bundle.matches.filter((m) => getRecordGame(m) === gameFilter);
+
+  // Recent form (last 5 finished matches in Friendly League for this game, chronological -> latest)
   const formByUser = new Map<string, FormResult[]>();
-  const finishedSorted = bundle.matches
+  const finishedSorted = scopedMatches
     .filter((m) => m.status === 'finished' && m.score1 !== null && m.score2 !== null)
     .sort(
       (a, b) =>
@@ -384,7 +453,7 @@ export function computeFriendlyStandings(
     formByUser.set(m.challenged_id, list2);
   });
 
-  const filteredPlayers = bundle.players.filter((player) => {
+  const filteredPlayers = scopedPlayers.filter((player) => {
     const prof = profilesById.get(player.user_id);
     if (scope === 'national') {
       if (selectedValue && selectedValue !== 'ALL') {
@@ -411,8 +480,8 @@ export function computeFriendlyStandings(
     if (b.elo_rating !== a.elo_rating) return b.elo_rating - a.elo_rating;
     if (b.wins !== a.wins) return b.wins - a.wins;
     if (b.matches_played !== a.matches_played) return b.matches_played - a.matches_played;
-    const pA = profilesById.get(a.user_id)?.pseudo ?? '';
-    const pB = profilesById.get(b.user_id)?.pseudo ?? '';
+    const pA = getProfileGamePseudo(profilesById.get(a.user_id), gameFilter);
+    const pB = getProfileGamePseudo(profilesById.get(b.user_id), gameFilter);
     return pA.localeCompare(pB);
   });
 
@@ -422,7 +491,7 @@ export function computeFriendlyStandings(
       rank: index + 1,
       player,
       profile: prof,
-      pseudo: prof?.pseudo ?? 'Joueur',
+      pseudo: getProfileGamePseudo(prof, gameFilter) || prof?.pseudo || 'Joueur',
       avatarUrl: prof?.avatar_url ?? null,
       country: prof?.country ?? null,
       division: getFriendlyDivision(player.elo_rating),

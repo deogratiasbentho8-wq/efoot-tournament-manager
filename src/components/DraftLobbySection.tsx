@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Clock, Play, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import type { Player, Profile, Tournament } from '../types/database';
+import { getProfileGamePseudo, getRecordGame } from '../lib/games';
 import { getTournamentCategory } from '../lib/leaderboard';
 import {
   addPlayerToTournament,
@@ -52,7 +53,7 @@ export function DraftLobbySection({
     setSelectedUserId(profileId);
     const found = profiles.find((p) => p.id === profileId);
     if (found && !pseudo.trim()) {
-      setPseudo(found.pseudo);
+      setPseudo(getProfileGamePseudo(found, getRecordGame(tournament)));
     }
   };
 

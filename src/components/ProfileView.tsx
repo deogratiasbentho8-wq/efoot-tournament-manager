@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Award, BookOpen, Check, ChevronRight, LogOut, Shield, ShieldAlert, Swords, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { getSortedCountries } from '../lib/countries';
@@ -13,6 +14,7 @@ import {
   getFriendlyDivision,
   NO_UNIVERSITY_VALUE,
 } from '../lib/friendlyLeagueData';
+import { GAMES } from '../lib/games';
 import type { GlobalPlayerStats } from '../lib/leaderboard';
 import { updateMyProfile, type UserMatchItem } from '../lib/tournamentApi';
 import type { FriendlyLeaguePlayer } from '../types/database';
@@ -39,6 +41,7 @@ export function ProfileView({
   onOpenGuide,
 }: ProfileViewProps) {
   const { user, profile, refreshProfile, signOut } = useAuth();
+  const { selectedGame } = useSelectedGame();
   const { lang, t } = useTranslation();
   const [pseudo, setPseudo] = useState(
     profile?.pseudo ?? (user?.user_metadata?.pseudo as string | undefined) ?? ''
@@ -46,6 +49,9 @@ export function ProfileView({
   const [country, setCountry] = useState(profile?.country ?? '');
   const [city, setCity] = useState(profile?.city ?? '');
   const [university, setUniversity] = useState(profile?.university ?? '');
+  const [pseudoEfootball, setPseudoEfootball] = useState(profile?.pseudo_efootball ?? '');
+  const [pseudoDls, setPseudoDls] = useState(profile?.pseudo_dls ?? '');
+  const [pseudoFcMobile, setPseudoFcMobile] = useState(profile?.pseudo_fc_mobile ?? '');
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +62,9 @@ export function ProfileView({
       setCountry(profile.country ?? '');
       setCity(profile.city ?? '');
       setUniversity(profile.university ?? '');
+      setPseudoEfootball(profile.pseudo_efootball ?? '');
+      setPseudoDls(profile.pseudo_dls ?? '');
+      setPseudoFcMobile(profile.pseudo_fc_mobile ?? '');
     } else if (user && !pseudo) {
       const metaPseudo = user.user_metadata?.pseudo;
       if (typeof metaPseudo === 'string' && metaPseudo.trim()) {
@@ -109,7 +118,14 @@ export function ProfileView({
     setError(null);
     setSavedMsg(null);
     try {
-      await updateMyProfile(user.id, pseudo, { country, city, university });
+      await updateMyProfile(user.id, pseudo, {
+        country,
+        city,
+        university,
+        pseudo_efootball: pseudoEfootball,
+        pseudo_dls: pseudoDls,
+        pseudo_fc_mobile: pseudoFcMobile,
+      });
       await refreshProfile();
       setSavedMsg(t.profile.profileUpdated);
     } catch (err) {
@@ -153,6 +169,7 @@ export function ProfileView({
           <p className="text-sm text-[#B8C4E0] truncate">{user.email}</p>
           {globalStats && (
             <p className="text-xs text-[#FFE600] font-semibold mt-1">
+              {t.games.short[selectedGame]} ·{' '}
               {interpolate(t.profile.generalRankLine, {
                 rank: globalStats.rank,
                 points: globalStats.points,
@@ -225,7 +242,11 @@ export function ProfileView({
               <Swords className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-bold text-white">{t.friendlyLeague.profileCardTitle}</div>
+              <div className="text-sm font-bold text-white">
+                {interpolate(t.friendlyLeague.profileCardTitleGame, {
+                  game: t.games.short[selectedGame],
+                })}
+              </div>
               {friendlyPlayer ? (
                 <div className="text-xs text-[#B8C4E0] truncate">
                   {formatFriendlyCity(friendlyPlayer.city, lang)} ·{' '}
@@ -400,6 +421,78 @@ export function ProfileView({
                 <option key={u} value={u} />
               ))}
             </datalist>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-white/[0.08] space-y-3">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#FFE600]">
+              {t.profile.gamePseudosTitle}
+            </h3>
+            <p className="text-[11px] text-[#94A3B8] mt-0.5">{t.profile.gamePseudosHint}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="profile-pseudo-efootball"
+                className="block text-xs font-medium text-[#B8C4E0] mb-1.5"
+              >
+                {t.profile.pseudoEfootballLabel}
+              </label>
+              <input
+                id="profile-pseudo-efootball"
+                type="text"
+                value={pseudoEfootball}
+                onChange={(e) => setPseudoEfootball(e.target.value)}
+                placeholder={
+                  lang === 'en'
+                    ? GAMES.efootball.pseudoPlaceholderEn
+                    : GAMES.efootball.pseudoPlaceholderFr
+                }
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-pseudo-dls"
+                className="block text-xs font-medium text-[#B8C4E0] mb-1.5"
+              >
+                {t.profile.pseudoDlsLabel}
+              </label>
+              <input
+                id="profile-pseudo-dls"
+                type="text"
+                value={pseudoDls}
+                onChange={(e) => setPseudoDls(e.target.value)}
+                placeholder={
+                  lang === 'en' ? GAMES.dls.pseudoPlaceholderEn : GAMES.dls.pseudoPlaceholderFr
+                }
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-pseudo-fc-mobile"
+                className="block text-xs font-medium text-[#B8C4E0] mb-1.5"
+              >
+                {t.profile.pseudoFcMobileLabel}
+              </label>
+              <input
+                id="profile-pseudo-fc-mobile"
+                type="text"
+                value={pseudoFcMobile}
+                onChange={(e) => setPseudoFcMobile(e.target.value)}
+                placeholder={
+                  lang === 'en'
+                    ? GAMES.fc_mobile.pseudoPlaceholderEn
+                    : GAMES.fc_mobile.pseudoPlaceholderFr
+                }
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white placeholder-[#94A3B8] text-sm focus:outline-none focus:border-[#FFE600]"
+              />
+            </div>
           </div>
         </div>
 

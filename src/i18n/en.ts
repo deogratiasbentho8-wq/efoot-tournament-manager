@@ -73,6 +73,19 @@ export const en: TranslationDictionary = {
     createTournament: 'Create tournament',
     languageToggleAria: 'Switch language (French / English)',
   },
+  games: {
+    selectorLabel: 'Active game',
+    selectorAria: 'Select active game',
+    gameLabel: 'Game',
+    efootball: 'eFootball',
+    dls: 'Dream League Soccer',
+    fc_mobile: 'EA SPORTS FC Mobile',
+    short: {
+      efootball: 'eFootball',
+      dls: 'DLS',
+      fc_mobile: 'FC Mobile',
+    },
+  },
   categories: {
     university: 'University',
     inter_state: 'Inter-State',
@@ -160,8 +173,8 @@ export const en: TranslationDictionary = {
     tournamentClose: 'Unable to close tournament.',
     copyFailed: 'Unable to copy link to clipboard.',
     accountBannedRegister: 'Your account is suspended and cannot register for a tournament.',
-    missingPseudoAndTeam: 'Please enter your eFootball username and team.',
-    pseudoTakenInTournament: 'This eFootball username is already used in this tournament.',
+    missingPseudoAndTeam: 'Please enter your in-game username and team.',
+    pseudoTakenInTournament: 'This username is already used in this tournament.',
     alreadyRegisteredInTournament: 'You are already registered in this tournament.',
     tournamentFull: 'This tournament is full.',
     registrationFailed: 'Unable to complete registration.',
@@ -217,6 +230,12 @@ export const en: TranslationDictionary = {
       'After your first ranked match, only the super administrator can change your city or university.',
     friendlyPendingExists: 'A challenge is already pending between you and this player.',
     friendlySetupRequired: 'Set up your Friendly League city and university first.',
+    friendlySetupRequiredGame:
+      'Set up your Friendly League city and university for this game first.',
+    friendlyOpponentNotRegisteredGame:
+      'This player has not joined Friendly League for this game yet.',
+    gameImmutable:
+      'The game of a competition or match cannot be changed after creation.',
     chatContactBlocked:
       'Message blocked: sharing phone numbers, external links, or personal contacts is strictly forbidden.',
     chatAccessDenied: 'You do not have access to this discussion.',
@@ -228,11 +247,11 @@ export const en: TranslationDictionary = {
     descriptionSuffix: 'in the Supabase SQL Editor.',
   },
   home: {
-    badge: 'ARENA PUGILUM · EFOOTBALL ESPORTS',
+    badge: 'ARENA PUGILUM · MOBILE FOOTBALL ESPORTS',
     heroLine1: 'STEP INTO THE',
     heroHighlight: 'ARENA.',
     subtitle:
-      'The competitive eFootball Mobile hub: launch custom tournaments, compete in official Seasons, and climb the 1v1 Friendly League.',
+      'The competitive mobile football games hub: launch custom tournaments, compete in official Seasons, and climb the 1v1 Friendly League.',
     viewTournaments: 'View tournaments',
     createTournament: 'Create tournament',
     ongoingTitle: 'Ongoing tournaments',
@@ -247,8 +266,8 @@ export const en: TranslationDictionary = {
     podiumSubtitle: 'Rankings computed from validated match results.',
     allPlayers: 'All players',
     noRankedPlayers: 'No ranked players yet.',
-    newsTitle: 'Latest eFootball news',
-    newsSubtitle: 'Official updates, events, new players and maintenance notices.',
+    newsTitle: 'Latest news',
+    newsSubtitle: 'Official updates, events, new features and maintenance notices.',
     allNews: 'All news',
     noNewsYet: 'No news available yet.',
     readSource: 'Official source',
@@ -259,7 +278,7 @@ export const en: TranslationDictionary = {
     seasonBannerCta: 'Explore Seasons',
     aboutTitle: 'What does Arena Pugilum do?',
     aboutSubtitle:
-      'Everything you need to organize, play, and referee fair, fast, and transparent eFootball Mobile competitions.',
+      'Everything you need to organize, play, and referee fair, fast, and transparent mobile football competitions.',
     aboutCards: [
       {
         title: 'Custom Tournaments',
@@ -287,7 +306,7 @@ export const en: TranslationDictionary = {
       'Direct link for tournament sign-ups, match coordination, and welcoming new players.',
   },
   tournaments: {
-    title: 'eFootball Tournaments',
+    title: '{game} Tournaments',
     ongoingLabel: 'active',
     finishedSingular: 'finished',
     finishedPlural: 'finished',
@@ -309,7 +328,7 @@ export const en: TranslationDictionary = {
     closeTournament: 'Finish tournament',
     promoImage: 'Promo image',
     whatsappInviteText:
-      'Join the eFootball Mobile tournament "{name}" ({current}/{max} spots): {url}',
+      'Join the {game} tournament "{name}" ({current}/{max} spots): {url}',
     metaGame: 'Game',
     metaSpots: 'Spots',
     metaStartDate: 'Start date',
@@ -327,7 +346,7 @@ export const en: TranslationDictionary = {
     defaultBanReason: 'admin decision',
     fullBanner: 'Tournament full ({current}/{max} spots filled).',
     spotsRemaining: '{count} spot(s) left',
-    pseudoPlaceholder: 'eFootball username',
+    pseudoPlaceholder: 'In-game username',
     teamPlaceholder: 'Team / Club (e.g. Real Madrid)',
     sending: 'Sending...',
     requestJoin: 'Request to join',
@@ -347,12 +366,12 @@ export const en: TranslationDictionary = {
     rulesLabel: 'Tournament rules',
     rulesPlaceholder: 'Match duration, settings, fair play...',
     gameAndPlatform: 'Game & platform',
-    gameAndPlatformValue: 'eFootball Mobile · Online',
+    gameAndPlatformValue: 'Mobile football games · Online',
     formatAndReg: 'Format & registration',
     entryAndReward: 'Entry & reward',
     rulesTitle: 'Rules',
     defaultRules:
-      '1v1 online matches on eFootball Mobile. Each player submits their score (screenshot optional, accepted as proof): matching scores validate immediately. Respect round deadlines.',
+      '1v1 online matches on mobile football games. Each player submits their score (screenshot optional, accepted as proof): matching scores validate immediately. Respect round deadlines.',
     noParticipants: 'No registered participants.',
     playerCard: 'Player card',
     draftMatchesNotice: 'Matches and deadlines will be generated as soon as the tournament starts.',
@@ -377,6 +396,7 @@ export const en: TranslationDictionary = {
     categoryRequiredCountryBanner:
       'Inter-state competition: select your country in your Profile before registering.',
     completeProfileBtn: 'Complete my profile',
+    gameAndPlatformDynamic: '{game} · Online',
   },
   draftLobby: {
     pendingRequests: 'Pending requests ({count})',
@@ -385,7 +405,7 @@ export const en: TranslationDictionary = {
     addPlayerTitle: 'Add a player',
     linkAccountLabel: 'Link a registered account (optional, enables score submission)',
     guestPlayerOption: 'Guest player (managed by admin)',
-    pseudoLabel: 'eFootball username',
+    pseudoLabel: 'In-game username',
     pseudoExample: 'e.g. Striker_99',
     teamLabel: 'Team / Club',
     teamExample: 'e.g. FC Barcelona',
@@ -404,8 +424,10 @@ export const en: TranslationDictionary = {
   },
   createTournament: {
     title: 'New tournament',
+    gameLabel: 'Game',
+    gameImmutableHint: 'The selected game is locked once the tournament is created.',
     nameLabel: 'Tournament name',
-    namePlaceholder: 'e.g. Sunday eFootball Mobile Cup',
+    namePlaceholder: 'e.g. Sunday Arena Cup',
     formatLabel: 'Format',
     regModeLabel: 'Registration mode',
     maxPlayersLabel: 'Number of players (4 to 32)',
@@ -529,7 +551,7 @@ export const en: TranslationDictionary = {
     directoryTitle: 'Players & Global Leaderboard',
     directorySubtitle:
       'Stats computed from validated matches · Champion {first} pts · Runner-up {second} pts · 3rd {third} pts',
-    searchPlaceholder: 'Search player by eFootball username...',
+    searchPlaceholder: 'Search player by username...',
     searchAria: 'Search player by username',
     tabCards: 'Player cards ({count})',
     tabLeaderboard: 'Global rankings',
@@ -594,10 +616,10 @@ export const en: TranslationDictionary = {
     loginTitle: 'Sign in',
     signupTitle: 'Create account',
     loginSubtitle: 'Sign in to manage tournaments and submit match results.',
-    signupSubtitle: 'Join the league with your eFootball username.',
+    signupSubtitle: 'Join the arena with your main username.',
     tabSignIn: 'Sign in',
     tabSignUp: 'Sign up',
-    pseudoLabel: 'eFootball username',
+    pseudoLabel: 'Main username',
     pseudoPlaceholder: 'e.g. Striker_99',
     emailLabel: 'Email address',
     emailPlaceholder: 'you@example.com',
@@ -628,11 +650,16 @@ export const en: TranslationDictionary = {
     cityPlaceholder: 'e.g. London, Abidjan, Dakar...',
     universityLabel: 'University / School (for University competitions)',
     universityPlaceholder: 'e.g. State University...',
+    gamePseudosTitle: 'In-game usernames (optional)',
+    gamePseudosHint: 'Leave blank to use your main username.',
+    pseudoEfootballLabel: 'eFootball username (optional)',
+    pseudoDlsLabel: 'Dream League Soccer / DLS username (optional)',
+    pseudoFcMobileLabel: 'EA SPORTS FC Mobile username (optional)',
     profileUpdated: 'Profile updated.',
     signOut: 'Sign out',
   },
   myMatches: {
-    guestTitle: 'Your eFootball matches',
+    guestTitle: 'Your matches',
     guestSubtitle:
       'Sign in to view your scheduled matches, chat with opponents, and submit your scores.',
     signInBtn: 'Sign in',
@@ -697,7 +724,7 @@ export const en: TranslationDictionary = {
     storyBtn: 'Story (9:16)',
     downloadPng: 'Download image (.png)',
     canvasHeader: 'ARENA PUGILUM',
-    canvasSubheader: 'eFootball Mobile · {format} · Online',
+    canvasSubheader: '{game} · {format} · Online',
     canvasStartDate: 'START DATE',
     canvasSpotsLeft: 'SPOTS LEFT',
     canvasReward: 'REWARD',
@@ -708,7 +735,7 @@ export const en: TranslationDictionary = {
     sections: [
       {
         title: '1. Registration & formats',
-        body: 'Matches are played online on eFootball Mobile. Depending on the tournament, your spot is reserved immediately (Automatic) or after organizer approval (On request).',
+        body: 'Matches are played online on mobile football games (eFootball, Dream League Soccer, EA SPORTS FC Mobile). Depending on the tournament, your spot is reserved immediately (Automatic) or after organizer approval (On request).',
       },
       {
         title: '2. Deadlines & extensions',
@@ -729,21 +756,28 @@ export const en: TranslationDictionary = {
     ],
   },
   news: {
-    title: 'eFootball News',
+    title: 'News',
+    titleGame: '{game} News',
     subtitle: 'Official Steam eFootball announcements, summarized in French and English.',
+    subtitleEfootball: 'Official Steam eFootball announcements, summarized in French and English.',
+    subtitleManualOnly:
+      'Official {game} news published manually by the administrator with a source link.',
+    manualSourceHint:
+      'Steam auto-sync is reserved for eFootball. For {game}, publish announcements manually with the official source link.',
     syncNow: 'Sync Steam + Gemini',
     syncing: 'Syncing...',
     syncSuccess: 'News synced ({added} added, duplicates skipped).',
     syncPartialWarning:
       'Partial sync: {added} added, {failed} article(s) skipped due to a Gemini error (will retry next sync).',
     addManualBtn: 'Add news',
-    manualTitle: 'Publish manual news item',
+    manualTitle: 'Publish manual news item ({game})',
     titleFrLabel: 'Title (French)',
     titleEnLabel: 'Title (English)',
     summaryFrLabel: 'Summary (French)',
     summaryEnLabel: 'Summary (English)',
     categoryLabel: 'Category',
     sourceUrlLabel: 'Source URL (optional)',
+    sourceUrlRequiredManual: 'Source URL (recommended for DLS / FC Mobile)',
     imageUrlLabel: 'Photo URL (optional)',
     publishBtn: 'Publish news',
     hideBtn: 'Hide',
@@ -752,6 +786,7 @@ export const en: TranslationDictionary = {
     manualBadge: 'Editorial',
     emptyTitle: 'No news in this category',
     emptySubtitle: 'Official eFootball announcements will appear here after sync.',
+    emptySubtitleManual: '{game} announcements published by the administrator will appear here.',
     readSource: 'Read official source',
     publishedOn: 'Published on {date}',
     categories: {
@@ -809,7 +844,7 @@ export const en: TranslationDictionary = {
     countryLabel: 'Country',
     countryPlaceholder: 'Select a country...',
     countryOptionalPlaceholder: 'Country (optional)',
-    pseudoLabel: 'eFootball username',
+    pseudoLabel: 'In-game username',
     teamLabel: 'Team / Club',
     joinSeasonBtn: 'Join Season {n}',
     registeredBanner: 'Registered in Season {n}: {pseudo} ({team}) · {org}',
@@ -867,6 +902,7 @@ export const en: TranslationDictionary = {
     createSeasonTitle: 'Create a new official season',
     seasonNumberLabel: 'Season number',
     seasonTitleLabel: 'Edition title',
+    seasonGameLabel: 'Game',
     seasonCategoryLabel: 'Category',
     minPlayersLabel: 'Min players',
     maxPlayersLabel: 'Max players',
@@ -877,6 +913,9 @@ export const en: TranslationDictionary = {
       'Please select your country in your Profile before joining this inter-state season.',
     editProfileBtn: 'Go to Profile',
     categoryUpdatedMsg: 'Season category updated.',
+    noSeasonsForGameTitle: 'No seasons yet for {game}',
+    noSeasonsForGameDesc:
+      'No official season has been opened for this game yet. Check back soon or switch games.',
   },
   friendlyLeague: {
     title: 'Friendly League',
@@ -898,8 +937,11 @@ export const en: TranslationDictionary = {
       university: 'University',
     },
     setupCardTitle: 'Set up your Friendly League profile',
+    setupCardTitleGame: 'Set up your Friendly League profile ({game})',
     setupCardDesc:
       'Select your city and university from the dropdown lists before sending or accepting challenges.',
+    setupSharedLocationHint:
+      'Your city and university are shared across all games and lock after your first ranked match in any game.',
     lockedCardTitle: 'City & University locked after 1st match',
     lockedCardDesc:
       'After your first ranked match, only the super admin can change your city or university.',
@@ -979,6 +1021,7 @@ export const en: TranslationDictionary = {
     setupFirstNotice:
       'Save your city and university above first before sending or accepting challenges.',
     profileCardTitle: 'Friendly League (1v1 Elo)',
+    profileCardTitleGame: 'Friendly League · {game}',
     profileNotJoined: 'Not ranked in Friendly League yet (starts at 1000 pts · Div. 10)',
     profileJoinCta: 'Join Friendly League',
     profileViewLeague: 'Open Friendly League',
@@ -986,6 +1029,7 @@ export const en: TranslationDictionary = {
     proof2Label: 'Challenged proof',
     dailyCapProgress: '{count}/3 today',
     anyPlayerAllowedHint: 'You can challenge players from any city or university.',
+    sameGameChallengeHint: 'Challenges are played exclusively between players registered on {game}.',
   },
   chat: {
     openChatBtn: 'Discussion',

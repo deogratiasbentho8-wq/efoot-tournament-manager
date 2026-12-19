@@ -1,3 +1,4 @@
+import { DEFAULT_GAME, getRecordGame, type GameId } from './games';
 import { supabase } from './supabase';
 import type { Season, SeasonCategory, SeasonMatch, SeasonPlayer } from '../types/database';
 
@@ -16,7 +17,10 @@ export interface SeasonBundle {
   setupMissing: boolean;
 }
 
-export async function fetchSeasonBundle(seasonNumber?: number): Promise<SeasonBundle> {
+export async function fetchSeasonBundle(
+  seasonNumber?: number,
+  gameFilter?: GameId
+): Promise<SeasonBundle> {
   if (!supabase) {
     return { seasons: [], season: null, players: [], matches: [], setupMissing: false };
   }
@@ -37,7 +41,11 @@ export async function fetchSeasonBundle(seasonNumber?: number): Promise<SeasonBu
     throw seasonErr;
   }
 
-  const seasons = (seasonsData ?? []) as Season[];
+  const allSeasons = (seasonsData ?? []) as Season[];
+  const seasons = gameFilter
+    ? allSeasons.filter((s) => getRecordGame(s) === gameFilter)
+    : allSeasons;
+
   if (seasons.length === 0) {
     return { seasons: [], season: null, players: [], matches: [], setupMissing: false };
   }
@@ -84,6 +92,7 @@ export async function fetchSeasonOneBundle(): Promise<SeasonBundle> {
 export async function createSeason(input: {
   season_number: number;
   title: string;
+  game?: GameId;
   competition_category: SeasonCategory;
   min_players: number;
   max_players: number;
@@ -92,13 +101,18 @@ export async function createSeason(input: {
   created_by: string;
 }): Promise<Season> {
   const client = requireSupabase();
-  const slug = `saison-${input.season_number}`;
+  const game: GameId = input.game ?? DEFAULT_GAME;
+  const slug =
+    game === 'efootball'
+      ? `saison-${input.season_number}`
+      : `${game}-saison-${input.season_number}`;
   const { data, error } = await client
     .from('seasons')
     .insert({
       slug,
       season_number: input.season_number,
       title: input.title.trim(),
+      game,
       competition_category: input.competition_category,
       min_players: input.min_players,
       max_players: input.max_players,

@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, Plus, Trophy } from 'lucide-react';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
   formatCompetitionCategory,
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getGameBadgeClass, getGameShortLabel, getRecordGame } from '../lib/games';
 import { getTournamentCategory } from '../lib/leaderboard';
 import type { CompetitionCategory, Tournament } from '../types/database';
 
@@ -33,8 +35,14 @@ export function TournamentsView({
   onRefresh,
 }: TournamentsViewProps) {
   const { lang, t } = useTranslation();
+  const { selectedGame } = useSelectedGame();
   const [categoryTab, setCategoryTab] = useState<CompetitionCategory>('university');
   const [filter, setFilter] = useState<'ongoing' | 'finished'>('ongoing');
+
+  const scopedTournaments = useMemo(
+    () => tournaments.filter((tr) => getRecordGame(tr) === selectedGame),
+    [tournaments, selectedGame]
+  );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CompetitionCategory, number> = {
@@ -42,15 +50,15 @@ export function TournamentsView({
       inter_state: 0,
       friendly: 0,
     };
-    tournaments.forEach((tr) => {
+    scopedTournaments.forEach((tr) => {
       counts[getTournamentCategory(tr)] += 1;
     });
     return counts;
-  }, [tournaments]);
+  }, [scopedTournaments]);
 
   const categoryTournaments = useMemo(
-    () => tournaments.filter((tr) => getTournamentCategory(tr) === categoryTab),
-    [tournaments, categoryTab]
+    () => scopedTournaments.filter((tr) => getTournamentCategory(tr) === categoryTab),
+    [scopedTournaments, categoryTab]
   );
 
   const ongoingTournaments = useMemo(
@@ -71,7 +79,7 @@ export function TournamentsView({
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-wide uppercase">
-            {t.tournaments.title}
+            {interpolate(t.tournaments.title, { game: t.games[selectedGame] })}
           </h1>
           <p className="text-sm text-[#CBD5E1] mt-1">
             <span className="font-mono-num text-[#FFE600] font-semibold">
@@ -221,6 +229,13 @@ export function TournamentsView({
                   <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-[#FFE600] transition-colors tracking-wide">
                     {item.name}
                   </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${getGameBadgeClass(
+                      getRecordGame(item)
+                    )}`}
+                  >
+                    {getGameShortLabel(getRecordGame(item))}
+                  </span>
                   <span
                     className={`px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                       CATEGORY_BADGE_CLASSES[getTournamentCategory(item)]

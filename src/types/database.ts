@@ -1,3 +1,6 @@
+import type { GameId } from '../lib/games';
+
+export type { GameId };
 export type TournamentFormat = 'league' | 'knockout' | 'groups_knockout';
 export type TournamentStatus = 'draft' | 'ongoing' | 'finished';
 export type RegistrationMode = 'automatic' | 'on_request';
@@ -21,6 +24,9 @@ export type SeasonCategory = 'university' | 'inter_state' | 'open';
 export interface Profile {
   id: string;
   pseudo: string;
+  pseudo_efootball?: string | null;
+  pseudo_dls?: string | null;
+  pseudo_fc_mobile?: string | null;
   avatar_url: string | null;
   city?: string | null;
   university?: string | null;
@@ -43,6 +49,7 @@ export interface Tournament {
   rules_text?: string | null;
   reward_text?: string | null;
   registration_mode?: RegistrationMode;
+  game?: GameId;
   is_official?: boolean;
   competition_category?: CompetitionCategory;
 }
@@ -142,6 +149,7 @@ export interface StandingRow {
 export interface EfootballNewsItem {
   id: string;
   gid: string;
+  game?: GameId;
   title_fr: string;
   title_en: string;
   summary_fr: string;
@@ -160,6 +168,7 @@ export interface Season {
   slug: string;
   season_number: number;
   title: string;
+  game?: GameId;
   competition_category?: SeasonCategory;
   status: SeasonStatus;
   min_players: number;
@@ -228,6 +237,7 @@ export type FriendlyLeagueMatchStatus =
 
 export interface FriendlyLeaguePlayer {
   user_id: string;
+  game?: GameId;
   city: string;
   university: string;
   elo_rating: number;
@@ -241,6 +251,7 @@ export interface FriendlyLeaguePlayer {
 
 export interface FriendlyLeagueMatch {
   id: string;
+  game?: GameId;
   challenger_id: string;
   challenged_id: string;
   status: FriendlyLeagueMatchStatus;

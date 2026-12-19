@@ -1,5 +1,6 @@
 import { getDictionary, interpolate } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/types';
+export { getGameLabel as formatGameName, getGameShortLabel as formatGameShortName } from './games';
 import type {
   CompetitionCategory,
   FormResult,

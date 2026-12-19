@@ -9,9 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { formatCalendarDate } from '../lib/formatters';
+import { getRecordGame } from '../lib/games';
 import {
   cleanNewsText,
   createManualNews,
@@ -32,8 +34,10 @@ type CategoryFilter = 'all' | NewsCategory;
 
 export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
   const { user } = useAuth();
+  const { selectedGame } = useSelectedGame();
   const { lang, t } = useTranslation();
   const isSuperAdmin = isSuperAdminEmail(user?.email);
+  const isEfootball = selectedGame === 'efootball';
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [syncing, setSyncing] = useState(false);
@@ -53,11 +57,12 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
 
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
+      if (getRecordGame(item) !== selectedGame) return false;
       if (!isSuperAdmin && item.is_hidden) return false;
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       return true;
     });
-  }, [items, isSuperAdmin, categoryFilter]);
+  }, [items, isSuperAdmin, categoryFilter, selectedGame]);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -104,6 +109,7 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
     setFeedback(null);
     try {
       await createManualNews({
+        game: selectedGame,
         title_fr: titleFr,
         title_en: titleEn || titleFr,
         summary_fr: summaryFr,
@@ -153,22 +159,28 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-wider text-white">
-            {t.news.title}
+            {interpolate(t.news.titleGame, { game: t.games[selectedGame] })}
           </h1>
-          <p className="text-sm text-[#B8C4E0] mt-1">{t.news.subtitle}</p>
+          <p className="text-sm text-[#B8C4E0] mt-1">
+            {isEfootball
+              ? t.news.subtitleEfootball
+              : interpolate(t.news.subtitleManualOnly, { game: t.games[selectedGame] })}
+          </p>
         </div>
 
         {isSuperAdmin && (
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleSync}
-              disabled={syncing}
-              className="min-h-[48px] px-4 rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-              <span>{syncing ? t.news.syncing : t.news.syncNow}</span>
-            </button>
+            {isEfootball && (
+              <button
+                type="button"
+                onClick={handleSync}
+                disabled={syncing}
+                className="min-h-[48px] px-4 rounded-xl hud-btn-primary disabled:opacity-50 text-[#050B24] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                <span>{syncing ? t.news.syncing : t.news.syncNow}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -181,6 +193,12 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
           </div>
         )}
       </div>
+
+      {isSuperAdmin && !isEfootball && (
+        <div className="p-3.5 rounded-xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 text-xs sm:text-sm text-[#BAE6FD]">
+          {interpolate(t.news.manualSourceHint, { game: t.games[selectedGame] })}
+        </div>
+      )}
 
       {error && (
         <div className="p-3.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/35 text-sm text-[#FCA5A5]">
@@ -283,13 +301,14 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
             </div>
             <div>
               <label className="block text-xs font-medium text-[#B8C4E0] mb-1.5">
-                {t.news.sourceUrlLabel}
+                {isEfootball ? t.news.sourceUrlLabel : t.news.sourceUrlRequiredManual}
               </label>
               <input
                 type="url"
+                required={!isEfootball}
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                placeholder="https://store.steampowered.com/..."
+                placeholder={isEfootball ? 'https://store.steampowered.com/...' : 'https://...'}
                 className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm focus:outline-none focus:border-[#FFE600]"
               />
             </div>
@@ -348,7 +367,11 @@ export function NewsView({ items, loading, onRefreshNews }: NewsViewProps) {
         <div className="hud-card rounded-2xl p-10 text-center space-y-2">
           <Newspaper className="w-9 h-9 text-[#FFE600] mx-auto" />
           <h2 className="text-base font-bold text-white">{t.news.emptyTitle}</h2>
-          <p className="text-sm text-[#94A3B8] max-w-md mx-auto">{t.news.emptySubtitle}</p>
+          <p className="text-sm text-[#94A3B8] max-w-md mx-auto">
+            {isEfootball
+              ? t.news.emptySubtitle
+              : interpolate(t.news.emptySubtitleManual, { game: t.games[selectedGame] })}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,6 +1,7 @@
 import { AlertTriangle, Calendar, CheckCircle2, Clock, Hourglass } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
 import { formatMatchStatus, formatRemainingTime } from '../lib/formatters';
+import { getGameBadgeClass, getGameShortLabel, getRecordGame } from '../lib/games';
 import type { UserMatchItem } from '../lib/tournamentApi';
 import { Avatar } from './ui/Avatar';
 
@@ -111,9 +112,18 @@ export function MyMatchesView({
                       className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[96px] space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs text-[#B8C4E0]">
-                        <span className="truncate font-medium text-[#E2E8F0]">
-                          {item.tournament.name}
-                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                              getRecordGame(item.tournament)
+                            )}`}
+                          >
+                            {getGameShortLabel(getRecordGame(item.tournament))}
+                          </span>
+                          <span className="truncate font-medium text-[#E2E8F0]">
+                            {item.tournament.name}
+                          </span>
+                        </div>
                         <span
                           className={`shrink-0 flex items-center gap-1 font-medium ${
                             item.match.status === 'disputed'
@@ -213,7 +223,16 @@ export function MyMatchesView({
                     className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[80px]"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-[#B8C4E0] mb-2.5">
-                      <span className="truncate">{item.tournament.name}</span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                            getRecordGame(item.tournament)
+                          )}`}
+                        >
+                          {getGameShortLabel(getRecordGame(item.tournament))}
+                        </span>
+                        <span className="truncate">{item.tournament.name}</span>
+                      </div>
                       <span
                         className={`flex items-center gap-1 shrink-0 ${
                           item.match.status === 'cancelled'

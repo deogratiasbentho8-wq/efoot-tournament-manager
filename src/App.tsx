@@ -30,9 +30,11 @@ import { BrandLogo } from './components/ui/BrandLogo';
 import { GameplayBackdrop } from './components/ui/GameplayBackdrop';
 import { SpaceArenaCanvas } from './components/ui/SpaceArenaCanvas';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { GameProvider, useSelectedGame } from './contexts/GameContext';
 import { LanguageProvider, translateErrorMessage, useTranslation } from './contexts/LanguageContext';
 import { isSuperAdminEmail } from './lib/admin';
 import { fetchFriendlyLeagueBundle, type FriendlyLeagueBundle } from './lib/friendlyLeagueApi';
+import { GAME_IDS, getRecordGame, type GameId } from './lib/games';
 import { computeGlobalLeaderboard } from './lib/leaderboard';
 import { fetchEfootballNews } from './lib/newsApi';
 import { isSupabaseConfigured } from './lib/supabase';
@@ -99,6 +101,7 @@ function getStoredReferrerId(): string | null {
 function MainApp() {
   const { user } = useAuth();
   const { lang, setLang, t } = useTranslation();
+  const { selectedGame, setSelectedGame } = useSelectedGame();
   const isSuperAdmin = isSuperAdminEmail(user?.email);
 
   const initialRoute = useMemo(() => getInitialRouteState(), []);
@@ -243,10 +246,20 @@ function MainApp() {
     loadMyMatches();
   }, [loadMyMatches]);
 
+  const filteredTournaments = useMemo(
+    () => tournaments.filter((tr) => getRecordGame(tr) === selectedGame),
+    [tournaments, selectedGame]
+  );
+
+  const filteredNews = useMemo(
+    () => newsItems.filter((item) => getRecordGame(item) === selectedGame),
+    [newsItems, selectedGame]
+  );
+
   const globalPlayersStats = useMemo(() => {
     if (!leaderboardBundle) return [];
-    return computeGlobalLeaderboard(leaderboardBundle, lang);
-  }, [leaderboardBundle, lang]);
+    return computeGlobalLeaderboard(leaderboardBundle, lang, 'all', selectedGame);
+  }, [leaderboardBundle, lang, selectedGame]);
 
   const playerCountsByTournament = useMemo(() => {
     const map = new Map<string, number>();
@@ -297,17 +310,26 @@ function MainApp() {
 
   const myFriendlyPlayer = useMemo(() => {
     if (!user || !friendlyBundle) return null;
-    return friendlyBundle.players.find((p) => p.user_id === user.id) ?? null;
-  }, [friendlyBundle, user]);
+    return (
+      friendlyBundle.players.find(
+        (p) => p.user_id === user.id && getRecordGame(p) === selectedGame
+      ) ?? null
+    );
+  }, [friendlyBundle, user, selectedGame]);
 
   const selectedPublicProfileFriendlyPlayer = useMemo(() => {
     if (!selectedPublicProfileUserId || !friendlyBundle) return null;
-    return friendlyBundle.players.find((p) => p.user_id === selectedPublicProfileUserId) ?? null;
-  }, [friendlyBundle, selectedPublicProfileUserId]);
+    return (
+      friendlyBundle.players.find(
+        (p) => p.user_id === selectedPublicProfileUserId && getRecordGame(p) === selectedGame
+      ) ?? null
+    );
+  }, [friendlyBundle, selectedPublicProfileUserId, selectedGame]);
 
   const friendlyPendingCount = useMemo(() => {
     if (!user || !friendlyBundle) return 0;
     return friendlyBundle.matches.filter((m) => {
+      if (getRecordGame(m) !== selectedGame) return false;
       if (m.status === 'pending_acceptance' && m.challenged_id === user.id) return true;
       if (m.status === 'accepted' && (m.challenger_id === user.id || m.challenged_id === user.id))
         return true;
@@ -317,7 +339,14 @@ function MainApp() {
       }
       return false;
     }).length;
-  }, [friendlyBundle, user]);
+  }, [friendlyBundle, user, selectedGame]);
+
+  const handleSelectGame = (nextGame: GameId) => {
+    setSelectedGame(nextGame);
+    if (activeNav === 'tournaments') {
+      setSelectedTournamentId(null);
+    }
+  };
 
   const handleOpenCreate = () => {
     if (!user) {
@@ -544,6 +573,34 @@ function MainApp() {
             </button>
           </div>
         </div>
+
+        {/* Sélecteur de jeu mémorisé (eFootball | DLS | FC Mobile) */}
+        <div className="max-w-6xl mx-auto mt-2 flex justify-center">
+          <div
+            role="group"
+            aria-label={t.games.selectorAria}
+            className="inline-flex items-center gap-1 rounded-full bg-[#070B1E]/88 backdrop-blur-xl border border-white/[0.11] p-1 shadow-[0_10px_28px_-12px_rgba(2,5,18,0.85)] overflow-x-auto no-scrollbar max-w-full"
+          >
+            {GAME_IDS.map((gId) => {
+              const active = selectedGame === gId;
+              return (
+                <button
+                  key={gId}
+                  type="button"
+                  onClick={() => handleSelectGame(gId)}
+                  aria-pressed={active}
+                  className={`min-h-[36px] px-3.5 sm:px-4 rounded-full text-[11px] sm:text-xs font-bold tracking-wide transition-all whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#FFE600] text-[#050B24] shadow-[0_0_16px_-2px_rgba(255,230,0,0.45)]'
+                      : 'text-[#B8C4E0] hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {t.games.short[gId]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
       {/* Contenu principal */}
@@ -571,10 +628,10 @@ function MainApp() {
           <>
             {activeNav === 'home' && (
               <HomeView
-                tournaments={tournaments}
+                tournaments={filteredTournaments}
                 playerCountsByTournament={playerCountsByTournament}
                 topPlayers={globalPlayersStats.slice(0, 3)}
-                latestNews={newsItems}
+                latestNews={filteredNews}
                 loadingTournaments={loadingTournaments}
                 loadingLeaderboard={loadingLeaderboard && !leaderboardBundle}
                 loadingNews={loadingNews && newsItems.length === 0}
@@ -598,7 +655,7 @@ function MainApp() {
 
             {activeNav === 'tournaments' && !selectedTournamentId && (
               <TournamentsView
-                tournaments={tournaments}
+                tournaments={filteredTournaments}
                 loading={loadingTournaments}
                 error={tournamentsError}
                 onSelectTournament={(id) => setSelectedTournamentId(id)}
@@ -658,7 +715,7 @@ function MainApp() {
 
             {activeNav === 'news' && (
               <NewsView
-                items={newsItems}
+                items={filteredNews}
                 loading={loadingNews && newsItems.length === 0}
                 onRefreshNews={loadNews}
               />
@@ -873,10 +930,12 @@ function MainApp() {
           open={createModalOpen}
           userId={user.id}
           isSuperAdmin={isSuperAdmin}
+          defaultGame={selectedGame}
           onClose={() => setCreateModalOpen(false)}
           onCreated={(created) => {
             setCreateModalOpen(false);
             setTournaments((prev) => [created, ...prev]);
+            setSelectedGame(getRecordGame(created));
             setActiveNav('tournaments');
             setSelectedTournamentId(created.id);
             loadLeaderboard();
@@ -909,7 +968,9 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <MainApp />
+        <GameProvider>
+          <MainApp />
+        </GameProvider>
       </AuthProvider>
     </LanguageProvider>
   );

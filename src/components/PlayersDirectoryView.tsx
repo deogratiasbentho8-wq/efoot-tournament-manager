@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Building2, ChevronRight, Globe, LayoutGrid, Search, Trophy } from 'lucide-react';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import { getCountryLabel } from '../lib/countries';
+import { getProfileGamePseudo } from '../lib/games';
 import {
   computeGlobalLeaderboard,
   computeOrganizationRankings,
   PODIUM_POINTS,
 } from '../lib/leaderboard';
 import type { AdminDashboardData } from '../lib/tournamentApi';
-import type { CompetitionCategory } from '../types/database';
+import type { CompetitionCategory, Profile } from '../types/database';
 import { Avatar } from './ui/Avatar';
 import { FormPills } from './ui/FormPills';
 
@@ -26,42 +28,46 @@ export function PlayersDirectoryView({
   onSelectProfile,
 }: PlayersDirectoryViewProps) {
   const { lang, t } = useTranslation();
+  const { selectedGame } = useSelectedGame();
   const [categoryTab, setCategoryTab] = useState<CompetitionCategory>('university');
   const [subTab, setSubTab] = useState<PlayersSubTab>('leaderboard');
   const [query, setQuery] = useState('');
 
+  const getDisplayPseudo = (p: Profile) => getProfileGamePseudo(p, selectedGame) || p.pseudo;
+
   const playersStats = useMemo(() => {
     if (!leaderboardBundle) return [];
-    return computeGlobalLeaderboard(leaderboardBundle, lang, categoryTab);
-  }, [leaderboardBundle, lang, categoryTab]);
+    return computeGlobalLeaderboard(leaderboardBundle, lang, categoryTab, selectedGame);
+  }, [leaderboardBundle, lang, categoryTab, selectedGame]);
 
   const orgRankings = useMemo(() => {
     if (!leaderboardBundle || categoryTab === 'friendly') return [];
-    return computeOrganizationRankings(leaderboardBundle, categoryTab);
-  }, [leaderboardBundle, categoryTab]);
+    return computeOrganizationRankings(leaderboardBundle, categoryTab, selectedGame);
+  }, [leaderboardBundle, categoryTab, selectedGame]);
 
   const pseudoCounts = useMemo(() => {
     const counts = new Map<string, number>();
     playersStats.forEach((item) => {
-      const key = item.profile.pseudo.trim().toLowerCase();
+      const key = getDisplayPseudo(item.profile).trim().toLowerCase();
       counts.set(key, (counts.get(key) ?? 0) + 1);
     });
     return counts;
-  }, [playersStats]);
+  }, [playersStats, selectedGame]);
 
   const filteredPlayers = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return playersStats;
     return playersStats.filter((item) => {
+      const displayMatch = getDisplayPseudo(item.profile).toLowerCase().includes(q);
       const pseudoMatch = item.profile.pseudo.toLowerCase().includes(q);
       const uniMatch = item.profile.university?.toLowerCase().includes(q) ?? false;
       const countryLabel = item.profile.country
         ? getCountryLabel(item.profile.country, lang).toLowerCase()
         : '';
       const countryMatch = countryLabel.includes(q);
-      return pseudoMatch || uniMatch || countryMatch;
+      return displayMatch || pseudoMatch || uniMatch || countryMatch;
     });
-  }, [playersStats, query, lang]);
+  }, [playersStats, query, lang, selectedGame]);
 
   const filteredOrgs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -93,7 +99,7 @@ export function PlayersDirectoryView({
     <div className="space-y-5 animate-enter">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-wide uppercase">
-          {t.players.directoryTitle}
+          {t.players.directoryTitle} · {t.games.short[selectedGame]}
         </h1>
         <p className="text-xs sm:text-sm text-[#B8C4E0] mt-1">
           {interpolate(t.players.directorySubtitle, {
@@ -301,8 +307,9 @@ export function PlayersDirectoryView({
       ) : subTab === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filteredPlayers.map((item) => {
+            const displayName = getDisplayPseudo(item.profile);
             const hasDuplicatePseudo =
-              (pseudoCounts.get(item.profile.pseudo.trim().toLowerCase()) ?? 0) > 1;
+              (pseudoCounts.get(displayName.trim().toLowerCase()) ?? 0) > 1;
             const isTop3 = !isFriendly && item.rank <= 3 && item.points > 0;
             const rankAccent =
               item.rank === 1 && isTop3
@@ -334,10 +341,10 @@ export function PlayersDirectoryView({
                     >
                       #{item.rank}
                     </span>
-                    <Avatar name={item.profile.pseudo} src={item.profile.avatar_url} size="md" />
+                    <Avatar name={displayName} src={item.profile.avatar_url} size="md" />
                     <div className="min-w-0">
                       <div className="text-base font-bold text-white truncate group-hover:text-[#FFE600] transition-colors">
-                        {item.profile.pseudo}
+                        {displayName}
                       </div>
                       <div className="text-xs text-[#94A3B8] flex items-center gap-2 flex-wrap">
                         <span className="font-mono-num text-[#FFE600] font-semibold">
@@ -466,6 +473,7 @@ export function PlayersDirectoryView({
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
                 {filteredPlayers.map((item) => {
+                  const displayName = getDisplayPseudo(item.profile);
                   const isTop3 = !isFriendly && item.rank <= 3 && item.points > 0;
                   const affiliation =
                     categoryTab === 'university'
@@ -498,13 +506,13 @@ export function PlayersDirectoryView({
                       <td className="py-2.5 px-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar
-                            name={item.profile.pseudo}
+                            name={displayName}
                             src={item.profile.avatar_url}
                             size="sm"
                           />
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-white truncate">
-                              {item.profile.pseudo}
+                              {displayName}
                             </div>
                             {item.profile.is_banned && (
                               <div className="text-[11px] text-[#F87171]">{t.common.suspended}</div>

@@ -24,6 +24,7 @@ import {
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getGameBadgeClass, getGameShortLabel, getRecordGame } from '../lib/games';
 import { getTournamentCategory } from '../lib/leaderboard';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
@@ -534,7 +535,16 @@ export function AdminSpaceView({
                     className="w-full text-left hud-card hover:border-[#FFE600]/45 rounded-2xl p-4 transition-all min-h-[88px]"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-[#A1A1AA] mb-3">
-                      <span className="truncate font-medium text-[#D4D4D8]">{tr.name}</span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                            getRecordGame(tr)
+                          )}`}
+                        >
+                          {getGameShortLabel(getRecordGame(tr))}
+                        </span>
+                        <span className="truncate font-medium text-[#D4D4D8]">{tr.name}</span>
+                      </div>
                       <span
                         className={`shrink-0 flex items-center gap-1 font-medium ${
                           m.status === 'disputed' ? 'text-[#F87171]' : 'text-[#FBBF24]'
@@ -591,6 +601,13 @@ export function AdminSpaceView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-base font-bold text-white truncate">{tr.name}</h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                              getRecordGame(tr)
+                            )}`}
+                          >
+                            {getGameShortLabel(getRecordGame(tr))}
+                          </span>
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wider ${
                               getTournamentCategory(tr) === 'university'

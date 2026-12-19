@@ -1,3 +1,4 @@
+import { DEFAULT_GAME, type GameId } from './games';
 import { supabase } from './supabase';
 import {
   computeKnockoutAssignmentsFromGroups,
@@ -51,7 +52,14 @@ export async function fetchProfiles(): Promise<Profile[]> {
 export async function updateMyProfile(
   userId: string,
   pseudo: string,
-  extra?: { city?: string; university?: string; country?: string }
+  extra?: {
+    city?: string;
+    university?: string;
+    country?: string;
+    pseudo_efootball?: string;
+    pseudo_dls?: string;
+    pseudo_fc_mobile?: string;
+  }
 ): Promise<Profile> {
   const client = requireClient();
   const cleanPseudo = pseudo.trim();
@@ -70,6 +78,15 @@ export async function updateMyProfile(
   }
   if (extra && extra.country !== undefined) {
     patch.country = extra.country.trim() || null;
+  }
+  if (extra && extra.pseudo_efootball !== undefined) {
+    patch.pseudo_efootball = extra.pseudo_efootball.trim() || null;
+  }
+  if (extra && extra.pseudo_dls !== undefined) {
+    patch.pseudo_dls = extra.pseudo_dls.trim() || null;
+  }
+  if (extra && extra.pseudo_fc_mobile !== undefined) {
+    patch.pseudo_fc_mobile = extra.pseudo_fc_mobile.trim() || null;
   }
 
   const writeFields = async (fields: Record<string, unknown>): Promise<Profile> => {
@@ -109,6 +126,11 @@ export async function updateMyProfile(
       if (/country/i.test(msg)) delete reduced.country;
       if (/city/i.test(msg)) delete reduced.city;
       if (/university/i.test(msg)) delete reduced.university;
+      if (/pseudo_efootball|pseudo_dls|pseudo_fc_mobile/i.test(msg)) {
+        delete reduced.pseudo_efootball;
+        delete reduced.pseudo_dls;
+        delete reduced.pseudo_fc_mobile;
+      }
       if (Object.keys(reduced).length < Object.keys(patch).length) {
         return await writeFields(reduced);
       }
@@ -200,6 +222,7 @@ export async function createTournament(input: {
   format: TournamentFormat;
   max_players: number;
   created_by: string;
+  game?: GameId;
   registration_mode?: RegistrationMode;
   start_date?: string | null;
   reward_text?: string | null;
@@ -209,11 +232,13 @@ export async function createTournament(input: {
 }): Promise<Tournament> {
   const client = requireClient();
   const category: CompetitionCategory = input.competition_category ?? 'friendly';
+  const game: GameId = input.game ?? DEFAULT_GAME;
   const payload: Record<string, unknown> = {
     name: input.name.trim(),
     format: input.format,
     max_players: input.max_players,
     created_by: input.created_by,
+    game,
     status: 'draft',
     registration_mode: input.registration_mode ?? 'automatic',
     start_date: input.start_date ?? null,
@@ -229,7 +254,24 @@ export async function createTournament(input: {
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const msg = error.message ?? '';
+    const isMissingGameCol =
+      (error.code === 'PGRST204' || error.code === '42703' || /column .*game/i.test(msg)) &&
+      game === 'efootball';
+    if (isMissingGameCol) {
+      const legacyPayload = { ...payload };
+      delete legacyPayload.game;
+      const { data: legacyData, error: legacyErr } = await client
+        .from('tournaments')
+        .insert(legacyPayload)
+        .select()
+        .single();
+      if (legacyErr) throw legacyErr;
+      return legacyData as Tournament;
+    }
+    throw error;
+  }
   return data as Tournament;
 }
 

@@ -73,6 +73,19 @@ export interface TranslationDictionary {
     createTournament: string;
     languageToggleAria: string;
   };
+  games: {
+    selectorLabel: string;
+    selectorAria: string;
+    gameLabel: string;
+    efootball: string;
+    dls: string;
+    fc_mobile: string;
+    short: {
+      efootball: string;
+      dls: string;
+      fc_mobile: string;
+    };
+  };
   categories: {
     university: string;
     inter_state: string;
@@ -205,6 +218,9 @@ export interface TranslationDictionary {
     friendlyLocationLocked: string;
     friendlyPendingExists: string;
     friendlySetupRequired: string;
+    friendlySetupRequiredGame: string;
+    friendlyOpponentNotRegisteredGame: string;
+    gameImmutable: string;
     chatContactBlocked: string;
     chatAccessDenied: string;
   };
@@ -339,6 +355,7 @@ export interface TranslationDictionary {
     categoryRequiredUniversityBanner: string;
     categoryRequiredCountryBanner: string;
     completeProfileBtn: string;
+    gameAndPlatformDynamic: string;
   };
   draftLobby: {
     pendingRequests: string;
@@ -366,6 +383,8 @@ export interface TranslationDictionary {
   };
   createTournament: {
     title: string;
+    gameLabel: string;
+    gameImmutableHint: string;
     nameLabel: string;
     namePlaceholder: string;
     formatLabel: string;
@@ -574,6 +593,11 @@ export interface TranslationDictionary {
     cityPlaceholder: string;
     universityLabel: string;
     universityPlaceholder: string;
+    gamePseudosTitle: string;
+    gamePseudosHint: string;
+    pseudoEfootballLabel: string;
+    pseudoDlsLabel: string;
+    pseudoFcMobileLabel: string;
     profileUpdated: string;
     signOut: string;
   };
@@ -654,7 +678,11 @@ export interface TranslationDictionary {
   };
   news: {
     title: string;
+    titleGame: string;
     subtitle: string;
+    subtitleEfootball: string;
+    subtitleManualOnly: string;
+    manualSourceHint: string;
     syncNow: string;
     syncing: string;
     syncSuccess: string;
@@ -667,6 +695,7 @@ export interface TranslationDictionary {
     summaryEnLabel: string;
     categoryLabel: string;
     sourceUrlLabel: string;
+    sourceUrlRequiredManual: string;
     imageUrlLabel: string;
     publishBtn: string;
     hideBtn: string;
@@ -675,6 +704,7 @@ export interface TranslationDictionary {
     manualBadge: string;
     emptyTitle: string;
     emptySubtitle: string;
+    emptySubtitleManual: string;
     readSource: string;
     publishedOn: string;
     categories: {
@@ -780,6 +810,7 @@ export interface TranslationDictionary {
     createSeasonTitle: string;
     seasonNumberLabel: string;
     seasonTitleLabel: string;
+    seasonGameLabel: string;
     seasonCategoryLabel: string;
     minPlayersLabel: string;
     maxPlayersLabel: string;
@@ -788,6 +819,8 @@ export interface TranslationDictionary {
     profileCountryMissing: string;
     editProfileBtn: string;
     categoryUpdatedMsg: string;
+    noSeasonsForGameTitle: string;
+    noSeasonsForGameDesc: string;
   };
   friendlyLeague: {
     title: string;
@@ -806,7 +839,9 @@ export interface TranslationDictionary {
       university: string;
     };
     setupCardTitle: string;
+    setupCardTitleGame: string;
     setupCardDesc: string;
+    setupSharedLocationHint: string;
     lockedCardTitle: string;
     lockedCardDesc: string;
     cityLabel: string;
@@ -883,6 +918,7 @@ export interface TranslationDictionary {
     signInPrompt: string;
     setupFirstNotice: string;
     profileCardTitle: string;
+    profileCardTitleGame: string;
     profileNotJoined: string;
     profileJoinCta: string;
     profileViewLeague: string;
@@ -890,6 +926,7 @@ export interface TranslationDictionary {
     proof2Label: string;
     dailyCapProgress: string;
     anyPlayerAllowedHint: string;
+    sameGameChallengeHint: string;
   };
   chat: {
     openChatBtn: string;

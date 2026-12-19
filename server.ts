@@ -374,6 +374,7 @@ async function startServer() {
 
         const row: Record<string, unknown> = {
           gid: String(item.gid),
+          game: 'efootball',
           title_fr: titleFr,
           title_en: titleEn,
           summary_fr: summaryFr,
@@ -402,9 +403,17 @@ async function startServer() {
         return;
       }
 
-      const { error: upsertErr } = await dbClient
+      let { error: upsertErr } = await dbClient
         .from('efootball_news')
         .upsert(rowsToInsert, { onConflict: 'gid', ignoreDuplicates: true });
+
+      if (upsertErr && /column .*game/i.test(upsertErr.message ?? '')) {
+        const legacyRows = rowsToInsert.map(({ game: _g, ...rest }) => rest);
+        const retry = await dbClient
+          .from('efootball_news')
+          .upsert(legacyRows, { onConflict: 'gid', ignoreDuplicates: true });
+        upsertErr = retry.error;
+      }
 
       if (upsertErr) {
         res.status(500).json({ keptExisting: true, error: upsertErr.message });

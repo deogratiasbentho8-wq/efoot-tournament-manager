@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
+import { GAME_IDS, type GameId } from '../lib/games';
 import { createTournament } from '../lib/tournamentApi';
 import type {
   CompetitionCategory,
@@ -13,6 +15,7 @@ interface CreateTournamentModalProps {
   open: boolean;
   userId: string;
   isSuperAdmin?: boolean;
+  defaultGame?: GameId;
   onClose: () => void;
   onCreated: (tournament: Tournament) => void;
 }
@@ -23,10 +26,13 @@ export function CreateTournamentModal({
   open,
   userId,
   isSuperAdmin = false,
+  defaultGame,
   onClose,
   onCreated,
 }: CreateTournamentModalProps) {
   const { t } = useTranslation();
+  const { selectedGame } = useSelectedGame();
+  const [game, setGame] = useState<GameId>(defaultGame ?? selectedGame);
   const [name, setName] = useState('');
   const [format, setFormat] = useState<TournamentFormat>('league');
   const [maxPlayers, setMaxPlayers] = useState<number>(8);
@@ -37,6 +43,12 @@ export function CreateTournamentModal({
   const [category, setCategory] = useState<CompetitionCategory>('friendly');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setGame(defaultGame ?? selectedGame);
+    }
+  }, [open, defaultGame, selectedGame]);
 
   if (!open) return null;
 
@@ -82,6 +94,7 @@ export function CreateTournamentModal({
       const finalCategory: CompetitionCategory = isSuperAdmin ? category : 'friendly';
       const created = await createTournament({
         name,
+        game,
         format,
         max_players: maxPlayers,
         created_by: userId,
@@ -93,6 +106,7 @@ export function CreateTournamentModal({
         is_official: finalCategory !== 'friendly',
       });
       setName('');
+      setGame(defaultGame ?? selectedGame);
       setFormat('league');
       setMaxPlayers(8);
       setRegistrationMode('automatic');
@@ -141,6 +155,34 @@ export function CreateTournamentModal({
               {error}
             </div>
           )}
+
+          <div>
+            <span className="block text-sm font-medium text-[#E2E8F0] mb-2">
+              {t.createTournament.gameLabel}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {GAME_IDS.map((gId) => {
+                const active = game === gId;
+                return (
+                  <button
+                    key={gId}
+                    type="button"
+                    onClick={() => setGame(gId)}
+                    className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-[#FFE600]/15 border-[#FFE600] text-[#FFE600]'
+                        : 'bg-[#050B24]/85 border-white/[0.08] text-[#E2E8F0] hover:border-white/25'
+                    }`}
+                  >
+                    {t.games[gId]}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[#94A3B8] mt-1.5">
+              {t.createTournament.gameImmutableHint}
+            </p>
+          </div>
 
           <div>
             <label htmlFor="t-name" className="block text-sm font-medium text-[#D4D4D8] mb-1.5">

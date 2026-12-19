@@ -29,6 +29,7 @@ import {
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getGameLabel, getProfileGamePseudo, getRecordGame } from '../lib/games';
 import { getTournamentCategory } from '../lib/leaderboard';
 import {
   fetchProfiles,
@@ -118,11 +119,18 @@ export function TournamentDetailView({
   const [savingDeadlineKey, setSavingDeadlineKey] = useState<string | null>(null);
   const [deadlineMsg, setDeadlineMsg] = useState<string | null>(null);
 
+  const prefilledForId = useRef<string | null>(null);
+
   useEffect(() => {
-    if (profile?.pseudo && !regPseudo) {
+    if (bundle?.tournament && profile) {
+      if (prefilledForId.current !== bundle.tournament.id) {
+        prefilledForId.current = bundle.tournament.id;
+        setRegPseudo(getProfileGamePseudo(profile, getRecordGame(bundle.tournament)));
+      }
+    } else if (profile?.pseudo && !regPseudo) {
       setRegPseudo(profile.pseudo);
     }
-  }, [profile?.pseudo, regPseudo]);
+  }, [bundle?.tournament, profile, regPseudo]);
 
   const loadData = useCallback(async () => {
     setError(null);
@@ -443,6 +451,9 @@ export function TournamentDetailView({
   const missingCountryForCategory =
     tournamentCategory === 'inter_state' && !profile?.country?.trim();
 
+  const tournamentGame = getRecordGame(tournament);
+  const tournamentGameLabel = getGameLabel(tournamentGame);
+
   const shareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/?tournoi=${tournament.id}${
@@ -450,6 +461,7 @@ export function TournamentDetailView({
         }`
       : '';
   const whatsappText = interpolate(t.tournaments.whatsappInviteText, {
+    game: tournamentGameLabel,
     name: tournament.name,
     current: approvedPlayers.length,
     max: tournament.max_players,
@@ -633,7 +645,7 @@ export function TournamentDetailView({
               <span>{t.tournaments.metaGame}</span>
             </div>
             <div className="text-xs sm:text-sm font-semibold text-white mt-1 truncate">
-              eFootball Mobile
+              {tournamentGameLabel}
             </div>
           </div>
 
@@ -966,7 +978,9 @@ export function TournamentDetailView({
                 <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">
                   <dt className="text-xs text-[#94A3B8]">{t.tournaments.gameAndPlatform}</dt>
                   <dd className="font-semibold text-white mt-0.5">
-                    {t.tournaments.gameAndPlatformValue}
+                    {interpolate(t.tournaments.gameAndPlatformDynamic, {
+                      game: tournamentGameLabel,
+                    })}
                   </dd>
                 </div>
                 <div className="bg-[#050B24]/75 rounded-xl p-3.5 border border-white/[0.08]">

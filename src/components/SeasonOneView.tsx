@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, translateErrorMessage, useTranslation } from '../contexts/LanguageContext';
 import { isSuperAdminEmail } from '../lib/admin';
 import { getCountryLabel, getSortedCountries } from '../lib/countries';
@@ -34,6 +35,7 @@ import {
   formatFormLetter,
   formatMatchStatus,
 } from '../lib/formatters';
+import { GAME_IDS, getProfileGamePseudo, type GameId } from '../lib/games';
 import { getSeasonCategory } from '../lib/leaderboard';
 import { sanitizeExternalHttpUrl } from '../lib/newsApi';
 import {
@@ -80,8 +82,10 @@ export function SeasonOneView({
   onGoToProfile,
 }: SeasonOneViewProps) {
   const { user, profile } = useAuth();
+  const { selectedGame, setSelectedGame } = useSelectedGame();
   const { lang, t } = useTranslation();
   const isSuperAdmin = isSuperAdminEmail(user?.email);
+  const prevGameRef = useRef<GameId>(selectedGame);
 
   const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number | null>(
     initialSeasonNumber ?? null
@@ -95,7 +99,8 @@ export function SeasonOneView({
 
   // Create season form state (Super Admin)
   const [showCreateSeason, setShowCreateSeason] = useState(false);
-  const [newSeasonNumber, setNewSeasonNumber] = useState(2);
+  const [newSeasonGame, setNewSeasonGame] = useState<GameId>(selectedGame);
+  const [newSeasonNumber, setNewSeasonNumber] = useState(1);
   const [newSeasonTitle, setNewSeasonTitle] = useState('');
   const [newSeasonCategory, setNewSeasonCategory] = useState<SeasonCategory>('open');
   const [newMinPlayers, setNewMinPlayers] = useState(16);
@@ -144,13 +149,27 @@ export function SeasonOneView({
   }, [initialSeasonNumber]);
 
   useEffect(() => {
+    if (prevGameRef.current !== selectedGame) {
+      prevGameRef.current = selectedGame;
+      setSelectedSeasonNumber(null);
+      setNewSeasonGame(selectedGame);
+      setFeedback(null);
+      setError(null);
+      if (profile) {
+        setPseudo(getProfileGamePseudo(profile, selectedGame));
+      }
+    }
+  }, [selectedGame, profile]);
+
+  useEffect(() => {
     if (profile) {
-      if (!pseudo && profile.pseudo) setPseudo(profile.pseudo);
+      const gamePseudo = getProfileGamePseudo(profile, selectedGame);
+      if (!pseudo && gamePseudo) setPseudo(gamePseudo);
       if (!city && profile.city) setCity(profile.city);
       if (!university && profile.university) setUniversity(profile.university);
       if (!country && profile.country) setCountry(profile.country);
     }
-  }, [profile, pseudo, city, university, country]);
+  }, [profile, pseudo, city, university, country, selectedGame]);
 
   const sortedCountries = useMemo(() => getSortedCountries(lang), [lang]);
 
@@ -159,7 +178,8 @@ export function SeasonOneView({
       setError(null);
       try {
         const res = await fetchSeasonBundle(
-          targetNumber !== undefined && targetNumber !== null ? targetNumber : undefined
+          targetNumber !== undefined && targetNumber !== null ? targetNumber : undefined,
+          selectedGame
         );
         setBundle(res);
         if (res.season && targetNumber === undefined) {
@@ -173,7 +193,7 @@ export function SeasonOneView({
         setLoading(false);
       }
     },
-    [onSeasonNumberChange, t]
+    [onSeasonNumberChange, selectedGame, t]
   );
 
   useEffect(() => {
@@ -298,6 +318,7 @@ export function SeasonOneView({
       const created = await createSeason({
         season_number: newSeasonNumber,
         title: newSeasonTitle.trim() || fallbackTitle,
+        game: newSeasonGame,
         competition_category: newSeasonCategory,
         min_players: newMinPlayers,
         max_players: newMaxPlayers,
@@ -309,9 +330,15 @@ export function SeasonOneView({
       setNewSeasonTitle('');
       setNewRewardText('');
       setNewRulesText('');
+      if (newSeasonGame !== selectedGame) {
+        prevGameRef.current = newSeasonGame;
+        setSelectedGame(newSeasonGame);
+      }
       setSelectedSeasonNumber(created.season_number);
       onSeasonNumberChange?.(created.season_number);
-      await loadSeason(created.season_number);
+      if (newSeasonGame === selectedGame) {
+        await loadSeason(created.season_number);
+      }
     } catch (err) {
       setError(translateErrorMessage(err, t, t.errors.seasonCreateFailed));
     } finally {
@@ -731,7 +758,24 @@ export function SeasonOneView({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#B8C4E0] mb-1">
+                {t.season.seasonGameLabel}
+              </label>
+              <select
+                value={newSeasonGame}
+                onChange={(e) => setNewSeasonGame(e.target.value as GameId)}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#050B24]/85 border border-white/10 text-white text-sm"
+              >
+                {GAME_IDS.map((gId) => (
+                  <option key={gId} value={gId} className="bg-[#050B24] text-white">
+                    {t.games[gId]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-[#B8C4E0] mb-1">
                 {t.season.seasonNumberLabel}
@@ -851,11 +895,24 @@ export function SeasonOneView({
         </form>
       )}
 
+      {!season ? (
+        <div className="hud-card rounded-2xl p-8 sm:p-10 text-center space-y-2.5 border-[#A855F7]/30">
+          <Trophy className="w-10 h-10 text-[#FFE600] mx-auto" />
+          <h1 className="font-display text-2xl font-extrabold uppercase tracking-wider text-white">
+            {interpolate(t.season.noSeasonsForGameTitle, { game: t.games[selectedGame] })}
+          </h1>
+          <p className="text-sm text-[#B8C4E0] max-w-lg mx-auto">{t.season.noSeasonsForGameDesc}</p>
+        </div>
+      ) : (
+      <>
       {/* En-tête Saison active + Partage WhatsApp public */}
       <section className="hud-card rounded-2xl p-5 sm:p-6 space-y-5 border-[#A855F7]/30">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-3 py-1 rounded-md border border-white/20 bg-white/10 text-[11px] font-display font-bold uppercase tracking-wider text-white">
+                {t.games[selectedGame]}
+              </span>
               <span className="inline-flex items-center px-3 py-1 rounded-md border border-[#A855F7]/40 bg-[#A855F7]/15 text-[11px] font-display font-bold uppercase tracking-widest text-[#E9D5FF]">
                 {interpolate(t.season.badge, {
                   min: season?.min_players ?? 16,
@@ -901,7 +958,7 @@ export function SeasonOneView({
               )}
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-wider text-white">
-              {t.season.title}
+              {t.season.title} · {t.games.short[selectedGame]}
               {season && (
                 <span className="text-[#FFE600] ml-2.5 text-xl sm:text-2xl">
                   · {interpolate(t.season.editionLabel, { n: season.season_number })}
@@ -2116,6 +2173,8 @@ export function SeasonOneView({
             ) : null}
           </div>
         </div>
+      )}
+      </>
       )}
 
       {/* Modale Score / Litige / Arbitrage */}

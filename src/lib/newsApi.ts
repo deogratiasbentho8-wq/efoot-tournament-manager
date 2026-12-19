@@ -1,3 +1,4 @@
+import { DEFAULT_GAME, type GameId } from './games';
 import { supabase } from './supabase';
 import type { EfootballNewsItem, NewsCategory } from '../types/database';
 
@@ -39,7 +40,7 @@ export function cleanNewsText(raw?: string | null): string {
     .trim();
 }
 
-export async function fetchEfootballNews(limit = 40): Promise<EfootballNewsItem[]> {
+export async function fetchEfootballNews(limit = 60): Promise<EfootballNewsItem[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('efootball_news')
@@ -109,6 +110,7 @@ export async function toggleNewsVisibility(newsId: string, isHidden: boolean): P
 }
 
 export async function createManualNews(input: {
+  game?: GameId;
   title_fr: string;
   title_en: string;
   summary_fr: string;
@@ -121,25 +123,43 @@ export async function createManualNews(input: {
   const safeUrl = sanitizeExternalHttpUrl(input.source_url);
   const safeImageUrl = sanitizeExternalHttpUrl(input.image_url);
   const gid = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const game: GameId = input.game ?? DEFAULT_GAME;
+
+  const basePayload = {
+    gid,
+    title_fr: cleanNewsText(input.title_fr),
+    title_en: cleanNewsText(input.title_en || input.title_fr),
+    summary_fr: cleanNewsText(input.summary_fr),
+    summary_en: cleanNewsText(input.summary_en || input.summary_fr),
+    category: input.category,
+    source_url: safeUrl,
+    image_url: safeImageUrl,
+    published_at: new Date().toISOString(),
+    is_hidden: false,
+    is_manual: true,
+  };
 
   const { data, error } = await client
     .from('efootball_news')
-    .insert({
-      gid,
-      title_fr: cleanNewsText(input.title_fr),
-      title_en: cleanNewsText(input.title_en || input.title_fr),
-      summary_fr: cleanNewsText(input.summary_fr),
-      summary_en: cleanNewsText(input.summary_en || input.summary_fr),
-      category: input.category,
-      source_url: safeUrl,
-      image_url: safeImageUrl,
-      published_at: new Date().toISOString(),
-      is_hidden: false,
-      is_manual: true,
-    })
+    .insert({ ...basePayload, game })
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const msg = error.message ?? '';
+    if (
+      (error.code === 'PGRST204' || error.code === '42703' || /column .*game/i.test(msg)) &&
+      game === 'efootball'
+    ) {
+      const { data: legacyData, error: legacyErr } = await client
+        .from('efootball_news')
+        .insert(basePayload)
+        .select()
+        .single();
+      if (legacyErr) throw legacyErr;
+      return legacyData as EfootballNewsItem;
+    }
+    throw error;
+  }
   return data as EfootballNewsItem;
 }

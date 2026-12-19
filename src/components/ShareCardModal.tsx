@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Image as ImageIcon, Smartphone, Square, X } from 'lucide-react';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import { formatTournamentDate, formatTournamentType } from '../lib/formatters';
+import { getGameShortLabel, getRecordGame } from '../lib/games';
 import type { Tournament } from '../types/database';
 
 interface ShareCardModalProps {
@@ -132,6 +133,7 @@ export function ShareCardModal({
     ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(
       interpolate(t.shareCard.canvasSubheader, {
+        game: getGameShortLabel(getRecordGame(tournament)),
         format: formatTournamentType(tournament.format, lang),
       }),
       innerX,

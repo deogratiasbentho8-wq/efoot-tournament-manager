@@ -8,6 +8,7 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
   formatCompetitionCategory,
@@ -23,6 +24,12 @@ import {
   getDivisionBadgeStyle,
   getFriendlyDivision,
 } from '../lib/friendlyLeagueData';
+import {
+  getGameBadgeClass,
+  getGameShortLabel,
+  getProfileGamePseudo,
+  getRecordGame,
+} from '../lib/games';
 import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
 import type { FormResult, FriendlyLeaguePlayer } from '../types/database';
 import { Avatar } from './ui/Avatar';
@@ -52,7 +59,9 @@ export function PublicProfileView({
   onSelectProfile,
 }: PublicProfileViewProps) {
   const { lang, t } = useTranslation();
+  const { selectedGame } = useSelectedGame();
   const { profile, history, matchHistory } = stats;
+  const displayGamePseudo = getProfileGamePseudo(profile, selectedGame);
   const wonTournaments = history.filter((item) => item.placement === 1 && item.isOfficial);
 
   const openEntryTarget = (
@@ -85,8 +94,13 @@ export function PublicProfileView({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-white truncate uppercase tracking-wide">
-                  {profile.pseudo}
+                  {displayGamePseudo || profile.pseudo}
                 </h1>
+                {displayGamePseudo && displayGamePseudo !== profile.pseudo && (
+                  <span className="text-xs text-[#94A3B8] font-medium">
+                    ({profile.pseudo})
+                  </span>
+                )}
                 {profile.is_banned && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F87171]">
                     <ShieldAlert className="w-3.5 h-3.5" />
@@ -95,6 +109,8 @@ export function PublicProfileView({
                 )}
               </div>
               <p className="text-xs sm:text-sm text-[#B8C4E0] mt-0.5">
+                <span className="text-[#FFE600] font-semibold">{t.games.short[selectedGame]}</span>
+                <span aria-hidden="true"> · </span>
                 {t.players.generalRank}{' '}
                 <span className="font-mono-num text-white font-semibold">#{stats.rank}</span>
                 <span aria-hidden="true"> · </span>
@@ -193,7 +209,9 @@ export function PublicProfileView({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white">
-                  {t.friendlyLeague.profileCardTitle}
+                  {interpolate(t.friendlyLeague.profileCardTitleGame, {
+                    game: t.games.short[selectedGame],
+                  })}
                 </div>
                 <div className="text-xs text-[#94A3B8] truncate">
                   {formatFriendlyCity(friendlyPlayer.city, lang)} ·{' '}
@@ -250,8 +268,17 @@ export function PublicProfileView({
                     <Trophy className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm sm:text-base font-bold text-white truncate group-hover:text-[#FFE600] transition-colors">
-                      {item.tournament.name}
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                          getRecordGame(item.tournament)
+                        )}`}
+                      >
+                        {getGameShortLabel(getRecordGame(item.tournament))}
+                      </span>
+                      <div className="text-sm sm:text-base font-bold text-white truncate group-hover:text-[#FFE600] transition-colors">
+                        {item.tournament.name}
+                      </div>
                     </div>
                     <div className="text-xs text-[#B8C4E0] truncate mt-0.5">
                       <span>{item.player.team_name}</span>
@@ -335,6 +362,13 @@ export function PublicProfileView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8] mt-0.5">
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                          getRecordGame(item.tournament)
+                        )}`}
+                      >
+                        {getGameShortLabel(getRecordGame(item.tournament))}
+                      </span>
                       <button
                         type="button"
                         onClick={() => openEntryTarget(item.tournament.id, item.isSeason)}
@@ -408,6 +442,13 @@ export function PublicProfileView({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm sm:text-base font-bold text-white truncate">
                       {item.tournament.name}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${getGameBadgeClass(
+                        getRecordGame(item.tournament)
+                      )}`}
+                    >
+                      {getGameShortLabel(getRecordGame(item.tournament))}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${

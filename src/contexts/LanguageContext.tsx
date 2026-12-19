@@ -79,8 +79,17 @@ export function translateErrorMessage(
   if (raw.includes('Un défi est déjà en attente')) {
     return t.errors.friendlyPendingExists;
   }
+  if (raw.includes('Configurez d\'abord votre ville') && raw.includes('pour ce jeu')) {
+    return t.errors.friendlySetupRequiredGame;
+  }
   if (raw.includes('Configurez d\'abord votre ville')) {
     return t.errors.friendlySetupRequired;
+  }
+  if (raw.includes('pas encore inscrit sur ce jeu')) {
+    return t.errors.friendlyOpponentNotRegisteredGame;
+  }
+  if (raw.includes('ne peut pas être modifié après création')) {
+    return t.errors.gameImmutable;
   }
   if (raw.includes('Seul le super administrateur peut')) {
     return t.errors.superAdminOnlyOfficial;

@@ -13,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { COMMUNITY_CONFIG } from '../lib/communityConfig';
+import { useSelectedGame } from '../contexts/GameContext';
 import { interpolate, useTranslation } from '../contexts/LanguageContext';
 import {
   formatCalendarDate,
@@ -20,6 +21,7 @@ import {
   formatTournamentStatus,
   formatTournamentType,
 } from '../lib/formatters';
+import { getProfileGamePseudo, getRecordGame } from '../lib/games';
 import { getTournamentCategory, type GlobalPlayerStats } from '../lib/leaderboard';
 import { cleanNewsText, sanitizeExternalHttpUrl } from '../lib/newsApi';
 import efootFuturisticArena from '../assets/images/efoot_futuristic_arena_1796589922023.jpg';
@@ -64,16 +66,21 @@ export function HomeView({
   onRefresh,
 }: HomeViewProps) {
   const { lang, t } = useTranslation();
+  const { selectedGame } = useSelectedGame();
 
   const ongoingTournaments = useMemo(
-    () => tournaments.filter((tr) => tr.status === 'ongoing' || tr.status === 'draft'),
-    [tournaments]
+    () =>
+      tournaments.filter(
+        (tr) =>
+          getRecordGame(tr) === selectedGame && (tr.status === 'ongoing' || tr.status === 'draft')
+      ),
+    [tournaments, selectedGame]
   );
 
   const podium = topPlayers.slice(0, 3);
   const top3News = useMemo(
-    () => latestNews.filter((n) => !n.is_hidden).slice(0, 3),
-    [latestNews]
+    () => latestNews.filter((n) => !n.is_hidden && getRecordGame(n) === selectedGame).slice(0, 3),
+    [latestNews, selectedGame]
   );
 
   const aboutIcons = [Trophy, Award, Swords, ShieldCheck];
@@ -157,7 +164,7 @@ export function HomeView({
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-white">
-              {t.home.ongoingTitle}
+              {t.home.ongoingTitle} · <span className="text-[#FFE600]">{t.games.short[selectedGame]}</span>
             </h2>
             <p className="text-sm text-[#94A3B8] mt-1">{t.home.ongoingSubtitle}</p>
           </div>
@@ -355,14 +362,14 @@ export function HomeView({
                   </div>
 
                   <Avatar
-                    name={player.profile.pseudo}
+                    name={getProfileGamePseudo(player.profile, selectedGame) || player.profile.pseudo}
                     src={player.profile.avatar_url}
                     size={isFirst ? 'lg' : 'md'}
                   />
 
                   <div className="min-w-0 w-full">
                     <div className="font-display text-base sm:text-lg font-bold uppercase text-white truncate group-hover:text-[#FFE600] transition-colors">
-                      {player.profile.pseudo}
+                      {getProfileGamePseudo(player.profile, selectedGame) || player.profile.pseudo}
                     </div>
                     <div className="text-xs sm:text-sm text-[#B8C4E0] mt-1 font-mono-num">
                       <span className="text-[#FFE600] font-bold">
@@ -390,7 +397,7 @@ export function HomeView({
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-lg sm:text-2xl font-bold uppercase tracking-wider text-white">
-              {t.home.newsTitle}
+              {t.home.newsTitle} · <span className="text-[#FFE600]">{t.games.short[selectedGame]}</span>
             </h2>
             <p className="text-sm text-[#94A3B8] mt-1">{t.home.newsSubtitle}</p>
           </div>
